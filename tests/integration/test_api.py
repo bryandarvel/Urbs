@@ -1,0 +1,569 @@
+import os
+import sys
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass, field
+from datetime import UTC, datetime, timedelta
+from io import BytesIO
+from pathlib import Path
+from threading import Barrier
+from time import monotonic, sleep
+from uuid import UUID, uuid4
+
+import httpx
+import pytest
+import sqlalchemy as sa
+from alembic import command
+from alembic.config import Config
+from fastapi.testclient import TestClient
+from PIL import Image
+from pydantic import HttpUrl, SecretStr
+
+from backend.app.analise.__main__ import main as executar_comando_analise
+from backend.app.analise.application.executor import ExecutorAnalise
+from backend.app.analise.domain.resultado import Classificacoes
+from backend.app.analise.infrastructure.postgres import AnalisesSQL
+from backend.app.analise.infrastructure.tabelas import resultados, tentativas
+from backend.app.analise.infrastructure.visao import VisaoSimulada
+from backend.app.coleta.infrastructure.imagens import MAX_FOTO_BYTES
+from backend.app.coleta.infrastructure.postgres import capturas
+from backend.app.config import Settings
+from backend.app.main import criar_app
+
+COLETOR = {"Authorization": "Bearer coletor"}
+CONSULTA = {"Authorization": "Bearer consulta"}
+OUTRO = {"Authorization": "Bearer outro"}
+METADADOS = {
+    "latitude": "-23.55",
+    "longitude": "-46.63",
+    "precisao_metros": "7.5",
+    "capturada_em": "2026-12-03T10:00:00-03:00",
+}
+
+
+@dataclass
+class SupabaseSimulado:
+    objetos: dict[str, bytes] = field(default_factory=dict)
+    falhar_upload: bool = False
+
+    def __call__(self, request: httpx.Request) -> httpx.Response:
+        caminho = request.url.path
+        if caminho == "/auth/v1/user":
+            assert request.headers["apikey"] == "publica-teste"
+            tokens = {
+                "coletor": (1, "coletor"),
+                "consulta": (2, "consulta"),
+                "outro": (3, "coletor"),
+                "sem-perfil": (4, None),
+            }
+            token = request.headers["authorization"].removeprefix("Bearer ")
+            if token not in tokens:
+                return httpx.Response(401)
+            numero, perfil = tokens[token]
+            return httpx.Response(
+                200,
+                json={
+                    "id": str(UUID(int=numero)),
+                    "app_metadata": {"urbs_perfil": perfil},
+                    "user_metadata": {"urbs_perfil": "consulta"},
+                },
+            )
+        assert request.headers["apikey"] == "sb_secret_teste"
+        chave = caminho.split("/")[-1]
+        if request.method == "POST" and caminho.startswith(
+            "/storage/v1/object/capturas/"
+        ):
+            assert request.headers["content-type"] == "image/jpeg"
+            assert request.headers["x-upsert"] == "false"
+            if self.falhar_upload:
+                return httpx.Response(500)
+            self.objetos[chave] = request.content
+            return httpx.Response(200, json={"Key": f"capturas/{chave}"})
+        assert request.method == "GET" and caminho.startswith(
+            "/storage/v1/object/authenticated/capturas/"
+        )
+        return (
+            httpx.Response(200, content=self.objetos[chave])
+            if chave in self.objetos
+            else httpx.Response(404)
+        )
+
+
+@pytest.fixture
+def banco_teste(tmp_path: Path):
+    postgres_url = os.environ.get("URBS_TEST_POSTGRES_URL")
+    if not postgres_url:
+        yield f"sqlite:///{(tmp_path / 'urbs.sqlite3').as_posix()}"
+        return
+
+    admin = sa.create_engine(postgres_url)
+    esquema = f"urbs_test_{uuid4().hex}"
+    try:
+        with admin.begin() as conexao:
+            conexao.execute(sa.schema.CreateSchema(esquema))
+        url = sa.engine.make_url(postgres_url)
+        opcoes = f"{url.query.get('options', '')} -csearch_path={esquema}".strip()
+        yield url.update_query_dict({"options": opcoes}).render_as_string(
+            hide_password=False
+        )
+    finally:
+        with admin.begin() as conexao:
+            conexao.execute(sa.schema.DropSchema(esquema, cascade=True, if_exists=True))
+        admin.dispose()
+
+
+@pytest.fixture
+def ambiente(banco_teste: str, monkeypatch: pytest.MonkeyPatch):
+    url = banco_teste
+    monkeypatch.setenv("DATABASE_URL", url)
+    command.upgrade(Config("alembic.ini"), "head")
+    engine = sa.create_engine(url)
+    settings = Settings(
+        database_url=SecretStr(url),
+        supabase_url=HttpUrl("https://supabase.example"),
+        supabase_publishable_key=SecretStr("publica-teste"),
+        supabase_secret_key=SecretStr("sb_secret_teste"),
+        frontend_origin="https://urbs.example",
+    )
+    supabase = SupabaseSimulado()
+    transporte = httpx.MockTransport(supabase)
+    app = criar_app(settings, transporte=transporte)
+    try:
+        with TestClient(app) as cliente:
+            yield cliente, engine, supabase, settings
+    finally:
+        engine.dispose()
+
+
+@pytest.fixture
+def jpeg() -> bytes:
+    arquivo = BytesIO()
+    Image.new("RGB", (32, 24), "#86949a").save(arquivo, format="JPEG")
+    return arquivo.getvalue()
+
+
+def enviar(
+    cliente: TestClient,
+    imagem: bytes,
+    dados: dict[str, str] | None = None,
+    headers: dict[str, str] | None = COLETOR,
+) -> httpx.Response:
+    return cliente.post(
+        "/capturas",
+        data=METADADOS if dados is None else dados,
+        headers=headers,
+        files={"imagem": ("foto.jpg", imagem, "image/jpeg")},
+    )
+
+
+def test_upload_leitura_interna_e_persistencia(ambiente, jpeg):
+    cliente, _, supabase, settings = ambiente
+    assert cliente.get("/health").json() == {"status": "ok"}
+    assert cliente.get("/openapi.json").status_code == 200
+    resposta = enviar(cliente, jpeg)
+    assert resposta.status_code == 201, resposta.text
+    dados = resposta.json()
+    assert dados == {"captura_id": dados["captura_id"], "estado_captura": "salva"}
+    captura_id = UUID(dados["captura_id"])
+    arquivo = cliente.app.state.capturas.ler_imagem(captura_id)
+    assert arquivo.conteudo == jpeg
+    with TestClient(
+        criar_app(settings, transporte=httpx.MockTransport(supabase))
+    ) as nova_sessao:
+        caminho = f"/capturas/{captura_id}"
+        detalhe = nova_sessao.get(caminho, headers=COLETOR).json()
+        assert detalhe["capturada_em"] == "2026-12-03T13:00:00Z"
+        assert detalhe["recebida_em"].endswith("Z")
+        assert detalhe["latitude"] == -23.55 and detalhe["longitude"] == -46.63
+        assert detalhe["precisao_metros"] == 7.5
+        assert detalhe["estado_analise"] == "pendente"
+        entregue = nova_sessao.get(f"{caminho}/imagem", headers=CONSULTA)
+        assert entregue.status_code == 200
+        assert entregue.content == jpeg
+        assert entregue.headers["content-type"] == "image/jpeg"
+        assert entregue.headers["cache-control"] == "private, no-store"
+
+
+@pytest.mark.parametrize(
+    ("campo", "valor"),
+    [
+        ("latitude", "91"),
+        ("longitude", "-181"),
+        ("precisao_metros", "-1"),
+        ("precisao_metros", "nan"),
+        ("capturada_em", "2026-12-03T10:00:00"),
+        ("capturada_em", "1234567890"),
+    ],
+)
+def test_metadados_invalidos(ambiente, jpeg, campo, valor):
+    cliente, _, supabase, _ = ambiente
+    assert enviar(cliente, jpeg, {**METADADOS, campo: valor}).status_code == 422
+    assert not supabase.objetos
+
+
+def test_conteudo_e_limite_da_foto(ambiente, jpeg):
+    cliente, _, supabase, _ = ambiente
+    assert enviar(cliente, b"arquivo invalido").status_code == 422
+    assert enviar(cliente, jpeg.ljust(MAX_FOTO_BYTES + 1, b"0")).status_code == 413
+    assert not supabase.objetos
+
+
+def test_perfis_e_isolamento_da_imagem(ambiente, jpeg):
+    cliente, _, _, _ = ambiente
+    assert enviar(cliente, jpeg, headers=None).status_code == 401
+    assert enviar(cliente, jpeg, headers=CONSULTA).status_code == 403
+    assert (
+        cliente.get("/sessao", headers={"Authorization": "Bearer expirado"}).status_code
+        == 401
+    )
+    assert (
+        cliente.get(
+            "/sessao", headers={"Authorization": "Bearer sem-perfil"}
+        ).status_code
+        == 403
+    )
+    captura_id = enviar(cliente, jpeg).json()["captura_id"]
+    assert cliente.get(f"/capturas/{captura_id}/imagem").status_code == 401
+    assert (
+        cliente.get(f"/capturas/{captura_id}/imagem", headers=OUTRO).status_code == 404
+    )
+    assert cliente.get("/dashboard/mapa", headers=COLETOR).status_code == 403
+    assert cliente.get("/sessao", headers=CONSULTA).json()["perfil"] == "consulta"
+
+
+def test_cors_permite_somente_a_origem_configurada(ambiente):
+    cliente, _, _, _ = ambiente
+    preflight = {
+        "Access-Control-Request-Method": "POST",
+        "Access-Control-Request-Headers": "authorization,content-type",
+    }
+    aceita = cliente.options(
+        "/capturas", headers={**preflight, "Origin": "https://urbs.example"}
+    )
+    assert aceita.status_code == 200
+    assert aceita.headers["access-control-allow-origin"] == "https://urbs.example"
+    negada = cliente.options(
+        "/capturas", headers={**preflight, "Origin": "https://outra.example"}
+    )
+    assert negada.status_code == 400
+    assert "access-control-allow-origin" not in negada.headers
+
+
+@pytest.mark.parametrize("falha", ["armazenamento", "reserva", "disponibilizacao"])
+def test_falhas_parciais_nao_expoem_captura(ambiente, jpeg, falha):
+    cliente, engine, supabase, _ = ambiente
+    if falha == "armazenamento":
+        supabase.falhar_upload = True
+    else:
+        operacao = "INSERT" if falha == "reserva" else "UPDATE"
+        with engine.begin() as conexao:
+            if conexao.dialect.name == "postgresql":
+                condicao = "false" if falha == "reserva" else "disponivel_em IS NULL"
+                conexao.exec_driver_sql(
+                    f"ALTER TABLE capturas ADD CHECK ({condicao}) NOT VALID"
+                )
+            else:
+                conexao.exec_driver_sql(
+                    f"CREATE TRIGGER simular_falha BEFORE {operacao} ON capturas "
+                    "BEGIN SELECT RAISE(ABORT, 'simulado'); END"
+                )
+    assert enviar(cliente, jpeg).status_code == 503
+    with engine.connect() as conexao:
+        linhas = conexao.execute(sa.select(capturas)).all()
+    if falha == "reserva":
+        assert not linhas and not supabase.objetos
+        return
+    captura = linhas[0]
+    assert captura.disponivel_em is None
+    assert cliente.get(f"/capturas/{captura.id}", headers=CONSULTA).status_code == 404
+    assert cliente.app.state.capturas.ler_imagem(captura.id) is None
+    assert (captura.chave_imagem in supabase.objetos) == (falha == "disponibilizacao")
+
+
+def test_dashboard_usa_resultado_vigente_por_captura(ambiente, jpeg):
+    cliente, engine, _, _ = ambiente
+    casos = [
+        ("ambas", "com_indicios"),
+        ("buraco", "com_indicios"),
+        ("sem_achados", "sem_achados"),
+        ("inconclusivo", "inconclusivo"),
+        ("falha", "falha"),
+        (None, "pendente"),
+    ]
+    repositorio = AnalisesSQL(engine)
+    ids = []
+    for cenario, situacao in casos:
+        captura_id = enviar(cliente, jpeg).json()["captura_id"]
+        ids.append(captura_id)
+        if cenario is not None:
+            assert ExecutorAnalise(
+                repositorio, cliente.app.state.capturas, VisaoSimulada(cenario)
+            ).processar_uma()
+        assert (
+            cliente.get(f"/capturas/{captura_id}", headers=CONSULTA).json()[
+                "situacao_analise"
+            ]
+            == situacao
+        )
+
+    mapa = cliente.get("/dashboard/mapa", headers=CONSULTA).json()
+    assert {ponto["captura_id"] for ponto in mapa} == set(ids[:2])
+    assert all(ponto["origem"] == "simulada" for ponto in mapa)
+    assert cliente.get("/dashboard/indicadores", headers=CONSULTA).json() == {
+        "total_capturas_com_indicios": 2,
+        "por_categoria": {"buraco": 2, "descarte_irregular": 1},
+        "capturas_simuladas": 2,
+    }
+    mapa_filtrado = cliente.get(
+        "/dashboard/mapa?categoria=descarte_irregular", headers=CONSULTA
+    ).json()
+    assert [ponto["captura_id"] for ponto in mapa_filtrado] == ids[:1]
+
+    assert repositorio.reprocessar(UUID(ids[1])).numero == 2
+    assert cliente.get("/dashboard/mapa", headers=CONSULTA).json() == mapa
+    executor = ExecutorAnalise(
+        repositorio, cliente.app.state.capturas, VisaoSimulada("descarte")
+    )
+    assert (
+        executor.processar_uma()
+    )  # A captura pendente mais antiga ainda está na fila.
+    assert executor.processar_uma()
+    novos_pontos = cliente.get(
+        "/dashboard/mapa?categoria=descarte_irregular", headers=CONSULTA
+    ).json()
+    assert len(novos_pontos) == 3
+    assert {ponto["captura_id"] for ponto in novos_pontos} == {ids[0], ids[1], ids[-1]}
+    assert cliente.get("/dashboard/indicadores", headers=CONSULTA).json()[
+        "por_categoria"
+    ] == {
+        "buraco": 1,
+        "descarte_irregular": 3,
+    }
+    with engine.connect() as conexao:
+        linhas = conexao.execute(
+            tentativas.select()
+            .where(tentativas.c.captura_id == UUID(ids[1]))
+            .order_by(tentativas.c.numero)
+        ).all()
+    assert [(linha.numero, linha.buraco) for linha in linhas] == [
+        (1, "presente"),
+        (2, "ausente"),
+    ]
+
+
+def test_executor_automatico_e_reprocessamento_apos_falha(ambiente, jpeg, monkeypatch):
+    cliente, engine, supabase, settings = ambiente
+    captura_id = enviar(cliente, jpeg).json()["captura_id"]
+    repositorio = AnalisesSQL(engine)
+    with TestClient(
+        criar_app(
+            settings.model_copy(
+                update={"analise_modo": "simulada", "analise_cenario_simulado": "falha"}
+            ),
+            transporte=httpx.MockTransport(supabase),
+        )
+    ) as automatico:
+        detalhe = aguardar_situacao(automatico, captura_id, "falha")
+        assert detalhe["origem"] == "simulada"
+        assert automatico.get("/dashboard/mapa", headers=CONSULTA).json() == []
+
+    monkeypatch.setenv("SUPABASE_URL", str(settings.supabase_url))
+    monkeypatch.setenv(
+        "SUPABASE_PUBLISHABLE_KEY", settings.supabase_publishable_key.get_secret_value()
+    )
+    monkeypatch.setenv(
+        "SUPABASE_SECRET_KEY", settings.supabase_secret_key.get_secret_value()
+    )
+    monkeypatch.setattr(sys, "argv", ["analise", "reprocessar", captura_id])
+    executar_comando_analise()
+    assert repositorio.reprocessar(UUID(captura_id)).numero == 2
+    with TestClient(
+        criar_app(
+            settings.model_copy(update={"analise_modo": "simulada"}),
+            transporte=httpx.MockTransport(supabase),
+        )
+    ) as automatico:
+        detalhe = aguardar_situacao(automatico, captura_id, "com_indicios")
+        assert detalhe["buraco"] == detalhe["descarte_irregular"] == "presente"
+        mapa = automatico.get("/dashboard/mapa", headers=CONSULTA).json()
+        assert len(mapa) == 1 and mapa[0]["captura_id"] == captura_id
+        assert mapa[0]["categorias"] == ["buraco", "descarte_irregular"]
+        assert automatico.get("/dashboard/indicadores", headers=CONSULTA).json() == {
+            "total_capturas_com_indicios": 1,
+            "por_categoria": {"buraco": 1, "descarte_irregular": 1},
+            "capturas_simuladas": 1,
+        }
+
+    assert repositorio.reprocessar(UUID(captura_id)).numero == 3
+    assert ExecutorAnalise(
+        repositorio,
+        cliente.app.state.capturas,
+        VisaoSimulada("falha"),
+    ).processar_uma()
+    assert cliente.get("/dashboard/mapa", headers=CONSULTA).json() == []
+
+    with engine.connect() as conexao:
+        historico = conexao.execute(
+            tentativas.select().order_by(tentativas.c.numero)
+        ).all()
+    assert [(linha.estado, linha.codigo_falha) for linha in historico] == [
+        ("falha", "indisponivel"),
+        ("concluida", None),
+        ("falha", "indisponivel"),
+    ]
+
+
+def aguardar_situacao(cliente, captura_id, situacao):
+    limite = monotonic() + 5
+    while monotonic() < limite:
+        detalhe = cliente.get(f"/capturas/{captura_id}", headers=CONSULTA).json()
+        if detalhe["situacao_analise"] == situacao:
+            return detalhe
+        sleep(0.05)
+    pytest.fail(f"Resultado {situacao} não apareceu no detalhe.")
+
+
+def test_reivindicacao_concorrente_e_recuperacao_de_prazo(ambiente, jpeg):
+    cliente, engine, _, _ = ambiente
+    captura_id = UUID(enviar(cliente, jpeg).json()["captura_id"])
+    repositorio = AnalisesSQL(engine)
+    inicio = Barrier(2)
+
+    def reivindicar():
+        inicio.wait(timeout=5)
+        return repositorio.reivindicar("simulada", 120)
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        chamadas = [pool.submit(reivindicar) for _ in range(2)]
+        vencedoras = [
+            tentativa for chamada in chamadas if (tentativa := chamada.result())
+        ]
+    assert len(vencedoras) == 1
+    antiga = vencedoras[0]
+    assert antiga.captura_id == captura_id and antiga.numero == 1
+    with engine.begin() as conexao:
+        conexao.execute(
+            tentativas.update().values(
+                expira_em=datetime.now(UTC) - timedelta(seconds=1)
+            )
+        )
+
+    assert not repositorio.finalizar(
+        antiga, Classificacoes("presente", "presente", "tarde")
+    )
+    recuperada = repositorio.reivindicar("simulada", 120)
+    assert recuperada.captura_id == captura_id and recuperada.numero == 2
+    assert repositorio.finalizar(
+        recuperada, Classificacoes("ausente", "presente", "novo")
+    )
+    assert not repositorio.finalizar(
+        antiga, Classificacoes("presente", "presente", "tarde")
+    )
+    with engine.connect() as conexao:
+        vigente = conexao.execute(resultados.select()).one()
+        historico = conexao.execute(
+            tentativas.select().order_by(tentativas.c.numero)
+        ).all()
+    assert vigente.tentativa_numero == 2 and vigente.buraco == "ausente"
+    assert historico[0].codigo_falha == "execucao_interrompida"
+    assert historico[1].versao_modelo == "novo"
+
+
+def test_migracao_preserva_resultado_legado_e_exige_tentativa_da_mesma_captura(
+    banco_teste, monkeypatch
+):
+    monkeypatch.setenv("DATABASE_URL", banco_teste)
+    alembic = Config("alembic.ini")
+    command.upgrade(alembic, "0001_capturas_resultados")
+    engine = sa.create_engine(banco_teste)
+    com_resultado, pendente, sem_resultado = uuid4(), uuid4(), uuid4()
+    agora = datetime.now(UTC)
+    try:
+        with engine.begin() as conexao:
+            for captura_id in (com_resultado, pendente, sem_resultado):
+                conexao.execute(
+                    capturas.insert().values(
+                        id=captura_id,
+                        coletor_id=uuid4(),
+                        latitude=-23.5,
+                        longitude=-46.6,
+                        precisao_metros=8,
+                        capturada_em=agora,
+                        recebida_em=agora,
+                        chave_imagem=f"{captura_id}.jpg",
+                        tipo_imagem="image/jpeg",
+                        disponivel_em=agora,
+                    )
+                )
+            legado = sa.Table(
+                "resultados_atuais",
+                sa.MetaData(),
+                sa.Column("captura_id", sa.Uuid(), primary_key=True),
+                autoload_with=conexao,
+            )
+            conexao.execute(
+                legado.insert().values(
+                    captura_id=com_resultado,
+                    estado="concluida",
+                    origem="simulada",
+                    buraco="presente",
+                    descarte_irregular="ausente",
+                )
+            )
+            conexao.execute(
+                legado.insert().values(
+                    captura_id=pendente,
+                    estado="pendente",
+                    origem="simulada",
+                )
+            )
+        command.upgrade(alembic, "head")
+
+        with engine.connect() as conexao:
+            capturas_salvas = conexao.execute(sa.select(capturas.c.id)).scalars().all()
+            assert set(capturas_salvas) == {com_resultado, pendente, sem_resultado}
+            resultado = conexao.execute(
+                resultados.select().where(resultados.c.captura_id == com_resultado)
+            ).one()
+            assert (resultado.tentativa_numero, resultado.buraco) == (1, "presente")
+            assert (
+                conexao.execute(
+                    sa.select(sa.func.count()).select_from(tentativas)
+                ).scalar_one()
+                == 2
+            )
+        with pytest.raises(sa.exc.IntegrityError), engine.begin() as conexao:
+            if conexao.dialect.name == "sqlite":
+                conexao.exec_driver_sql("PRAGMA foreign_keys = ON")
+            conexao.execute(
+                resultados.insert().values(
+                    captura_id=sem_resultado,
+                    tentativa_numero=1,
+                    estado="falha",
+                    origem="simulada",
+                )
+            )
+
+        repositorio = AnalisesSQL(engine)
+        primeira = repositorio.reivindicar("simulada", 120)
+        segunda = repositorio.reivindicar("simulada", 120)
+        assert {primeira.captura_id, segunda.captura_id} == {sem_resultado, pendente}
+        assert primeira.numero == segunda.numero == 1
+
+        command.downgrade(alembic, "0001_capturas_resultados")
+        with engine.connect() as conexao:
+            legado = sa.Table(
+                "resultados_atuais",
+                sa.MetaData(),
+                sa.Column("captura_id", sa.Uuid(), primary_key=True),
+                autoload_with=conexao,
+            )
+            assert (
+                conexao.execute(
+                    sa.select(legado.c.buraco).where(
+                        legado.c.captura_id == com_resultado
+                    )
+                ).scalar_one()
+                == "presente"
+            )
+    finally:
+        engine.dispose()

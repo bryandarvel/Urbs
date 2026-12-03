@@ -1,0 +1,10 @@
+.env*
+!.env.example
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+.coverage
+*.sqlite3
+fotos/
+uploads/
