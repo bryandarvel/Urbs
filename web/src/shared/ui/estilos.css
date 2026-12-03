@@ -209,6 +209,10 @@ input[type="password"] {
   text-decoration: none;
 }
 
+.lista a:hover {
+  border-color: var(--acao);
+}
+
 .meta {
   color: var(--tinta-suave);
   margin: 0.2rem 0 0;
@@ -230,6 +234,26 @@ fieldset label {
 .revisao {
   display: grid;
   gap: 1rem;
+}
+
+.dados-captura {
+  display: grid;
+  gap: 0.75rem;
+  margin: 1rem 0 0;
+}
+
+.dados-captura dt {
+  font-weight: 700;
+}
+
+.dados-captura dd {
+  margin: 0.15rem 0 0;
+}
+
+.classificacoes {
+  display: grid;
+  gap: 0.55rem;
+  padding-left: 1.25rem;
 }
 
 @media (min-width: 960px) {
@@ -275,4 +299,9 @@ fieldset label {
 .indicadores strong {
   display: block;
   font-size: 1.6rem;
+}
+
+@media (max-width: 600px) {
+  .mapa { height: 340px; }
+  .conteudo { padding: 0.75rem; }
 }

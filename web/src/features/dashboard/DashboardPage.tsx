@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { MapContainer, Marker, Popup, TileLayer, useMap } from "react-leaflet";
 import L from "leaflet";
 import markerIcon from "leaflet/dist/images/marker-icon.png";
 import markerIcon2x from "leaflet/dist/images/marker-icon-2x.png";
 import markerShadow from "leaflet/dist/images/marker-shadow.png";
 import "leaflet/dist/leaflet.css";
-import type { FiltroCategoria, PontoMapa } from "../../shared/contracts/urbs";
+import type { FiltroCategoria, Indicadores, PontoMapa } from "../../shared/contracts/urbs";
 import { ehErroApi } from "../../shared/contracts/urbs";
 import { api, dadosSimulados } from "../../shared/api/client";
 import { useSessao } from "../../shared/auth/sessao";
@@ -43,16 +44,26 @@ function AjustarVista({ pontos }: { pontos: PontoMapa[] }) {
 }
 
 export function DashboardPage() {
-  const { expirar } = useSessao();
+  const { accessToken, expirar } = useSessao();
   const [pontos, setPontos] = useState<PontoMapa[] | null>(null);
+  const [indicadores, setIndicadores] = useState<Indicadores | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [filtro, setFiltro] = useState<FiltroCategoria>("todas");
 
   useEffect(() => {
     let ativo = true;
-    api.obterMapa()
-      .then((resposta) => {
-        if (ativo) setPontos(resposta.pontos);
+    setPontos(null);
+    setErro(null);
+    if (!accessToken) {
+      setErro("Entre com o perfil de consulta para abrir o dashboard.");
+      return () => { ativo = false; };
+    }
+
+    Promise.all([api.obterMapa(filtro, accessToken), api.obterIndicadores(accessToken)])
+      .then(([dadosMapa, dadosIndicadores]) => {
+        if (!ativo) return;
+        setPontos(dadosMapa);
+        setIndicadores(dadosIndicadores);
       })
       .catch((falha: unknown) => {
         if (!ativo) return;
@@ -60,25 +71,32 @@ export function DashboardPage() {
           expirar();
           return;
         }
-        setErro("Não foi possível carregar o mapa.");
+        setErro(ehErroApi(falha) && falha.tipo === "acesso_negado"
+          ? "Esta conta não tem permissão para consultar o dashboard."
+          : ehErroApi(falha) && "mensagem" in falha
+            ? falha.mensagem
+            : "Não foi possível carregar o mapa e os indicadores.");
       });
-    return () => {
-      ativo = false;
-    };
-  }, [expirar]);
+    return () => { ativo = false; };
+  }, [accessToken, expirar, filtro]);
 
-  const visao = pontos ? agregar(pontos, filtro) : null;
+  const visiveis = pontos ? agregar(pontos, filtro) : null;
+  const incluiSimulados = dadosSimulados
+    || (indicadores?.capturasSimuladas ?? 0) > 0
+    || (pontos?.some((ponto) => ponto.origem === "simulada") ?? false);
 
   return (
     <section>
       <h1>Mapa e indicadores</h1>
-      {dadosSimulados ? <AvisoSimulado /> : null}
+      {incluiSimulados ? <AvisoSimulado>Os pontos simulados estão identificados na origem do registro.</AvisoSimulado> : null}
       {erro ? <Estado tipo="erro" titulo={erro} /> : null}
-      {pontos === null && !erro ? <Estado tipo="carregando" titulo="Carregando as capturas confirmadas." /> : null}
+      {(pontos === null || indicadores === null) && !erro
+        ? <Estado tipo="carregando" titulo="Carregando capturas com indícios." />
+        : null}
 
-      {visao ? (
+      {visiveis && indicadores ? (
         <>
-          <div className="filtros" role="group" aria-label="Filtrar categorias">
+          <div className="filtros" role="group" aria-label="Filtrar categorias do mapa">
             {filtros.map((item) => (
               <button
                 key={item.id}
@@ -92,45 +110,52 @@ export function DashboardPage() {
             ))}
           </div>
 
-          <div className="indicadores">
+          <div className="indicadores" aria-label="Totais gerais de capturas com indícios">
+            <article>
+              <span>Total de capturas com indícios</span>
+              <strong>{indicadores.totalCapturasComIndicios}</strong>
+            </article>
             <article>
               <span>Buraco</span>
-              <strong>{visao.indicadores.buraco}</strong>
+              <strong>{indicadores.porCategoria.buraco}</strong>
             </article>
             <article>
               <span>Descarte irregular</span>
-              <strong>{visao.indicadores.descarteIrregular}</strong>
+              <strong>{indicadores.porCategoria.descarte_irregular}</strong>
             </article>
           </div>
 
-          {visao.pontos.length === 0 ? (
-            <Estado tipo="vazio" titulo="Nenhuma captura confirmada neste filtro." />
-          ) : null}
+          {visiveis.length === 0 ? <Estado tipo="vazio" titulo="Nenhuma captura com indícios neste filtro." /> : null}
 
           <MapContainer className="mapa" center={[-25.43, -49.27]} zoom={12} scrollWheelZoom={false}>
             <TileLayer
               attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
               url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
             />
-            <AjustarVista pontos={visao.pontos} />
-            {visao.pontos.map((ponto) => (
+            <AjustarVista pontos={visiveis} />
+            {visiveis.map((ponto) => (
               <Marker key={ponto.capturaId} position={[ponto.latitude, ponto.longitude]} icon={icone}>
                 <Popup>
-                  {ponto.capturaId}: {textoCategorias(ponto.categorias)}
+                  <strong>{textoCategorias(ponto.categorias)}</strong>
+                  <br />
+                  Origem: {ponto.origem === "simulada" ? "Simulada" : "Modelo"}
+                  <br />
+                  <Link to={`/capturas/${encodeURIComponent(ponto.capturaId)}`}>Ver captura</Link>
                 </Popup>
               </Marker>
             ))}
           </MapContainer>
 
           <h2>Capturas neste filtro</h2>
-          {visao.pontos.length === 0 ? (
-            <p>Nenhum ponto para listar.</p>
-          ) : (
+          {visiveis.length === 0 ? <p>Nenhum ponto para listar.</p> : (
             <ul className="lista">
-              {visao.pontos.map((ponto) => (
-                <li key={ponto.capturaId} className="cartao">
-                  <strong>{ponto.capturaId}</strong>
-                  <p className="meta">{textoCategorias(ponto.categorias)}</p>
+              {visiveis.map((ponto) => (
+                <li key={ponto.capturaId}>
+                  <Link to={`/capturas/${encodeURIComponent(ponto.capturaId)}`}>
+                    <strong>{textoCategorias(ponto.categorias)}</strong>
+                    <p className="meta">{ponto.capturaId} · {new Date(ponto.capturadoEm).toLocaleString("pt-BR")}</p>
+                    <p className="meta">Origem: {ponto.origem === "simulada" ? "Simulada" : "Modelo"}</p>
+                  </Link>
                 </li>
               ))}
             </ul>

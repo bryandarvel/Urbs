@@ -1,19 +1,21 @@
-/** Rascunho de contrato. Os nomes fecham com A (login, upload, mapa) e B (fila, decisão). */
-
-export type Perfil = "coletor" | "revisor";
+export type Perfil = "coletor" | "consulta";
 
 export type Categoria = "buraco" | "descarte_irregular";
 
-export type EstadoAnalise =
+export type EstadoAnalise = "pendente" | "falha" | "concluida";
+
+export type SituacaoAnalise =
   | "pendente"
   | "falha"
-  | "inconclusiva"
   | "sem_achados"
-  | "com_sugestoes";
+  | "inconclusivo"
+  | "com_indicios";
+
+export type Classificacao = "presente" | "ausente" | "inconclusivo";
 
 export type Sessao = {
+  id: string;
   perfil: Perfil;
-  expiraEm: string;
 };
 
 export type UploadCaptura = {
@@ -21,57 +23,28 @@ export type UploadCaptura = {
   latitude: number;
   longitude: number;
   precisaoMetros: number;
-  /** ISO 8601 com fuso, por exemplo 2026-12-03T15:04:00-03:00 */
+  /** ISO 8601 com fuso local, conforme a captura. */
   capturadoEm: string;
 };
 
 export type UploadCapturaResposta = {
   capturaId: string;
+  estadoCaptura: string;
   simulado?: boolean;
 };
 
-export type Sugestao = {
-  categoria: Categoria;
-  confianca?: number;
-};
-
-export type CapturaResumo = {
+export type CapturaDetalhe = {
   capturaId: string;
-  capturadoEm: string;
-  estado: EstadoAnalise;
-  decidida: boolean;
-  simulado?: boolean;
-};
-
-export type CapturaRevisao = {
-  capturaId: string;
-  imagemUrl: string;
   latitude: number;
   longitude: number;
   precisaoMetros: number;
   capturadoEm: string;
-  estado: EstadoAnalise;
-  sugestoes: Sugestao[];
-  podeReprocessar: boolean;
-  decisao: ItemDecisao[] | null;
-  simulado?: boolean;
-};
-
-export type AcaoDecisao = "confirmar" | "corrigir" | "acrescentar" | "rejeitar";
-
-export type ItemDecisao = {
-  categoria: Categoria;
-  acao: AcaoDecisao;
-};
-
-export type DecisaoEnviada = {
-  capturaId: string;
-  itens: ItemDecisao[];
-};
-
-export type DecisaoResposta = {
-  capturaId: string;
-  gravada: true;
+  recebidoEm: string;
+  estadoAnalise: EstadoAnalise;
+  situacaoAnalise: SituacaoAnalise;
+  buraco: Classificacao | null;
+  descarteIrregular: Classificacao | null;
+  origem: "modelo" | "simulada" | null;
   simulado?: boolean;
 };
 
@@ -79,19 +52,18 @@ export type PontoMapa = {
   capturaId: string;
   latitude: number;
   longitude: number;
+  capturadoEm: string;
   categorias: Categoria[];
+  origem: "modelo" | "simulada";
 };
 
 export type Indicadores = {
-  buraco: number;
-  descarteIrregular: number;
+  totalCapturasComIndicios: number;
+  porCategoria: Record<Categoria, number>;
+  capturasSimuladas: number;
 };
 
-export type MapaResposta = {
-  pontos: PontoMapa[];
-  indicadores: Indicadores;
-  simulado?: boolean;
-};
+export type FiltroCategoria = Categoria | "todas";
 
 export type ErroApi =
   | { tipo: "sessao_expirada" }
@@ -103,5 +75,3 @@ export type ErroApi =
 export function ehErroApi(valor: unknown): valor is ErroApi {
   return typeof valor === "object" && valor !== null && "tipo" in valor;
 }
-
-export type FiltroCategoria = Categoria | "todas";

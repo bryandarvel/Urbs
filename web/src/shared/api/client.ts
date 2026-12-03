@@ -1,120 +1,240 @@
 import type {
-  CapturaResumo,
-  CapturaRevisao,
-  DecisaoEnviada,
-  DecisaoResposta,
+  CapturaDetalhe,
   ErroApi,
-  MapaResposta,
+  FiltroCategoria,
+  Indicadores,
   Perfil,
+  PontoMapa,
   Sessao,
   UploadCaptura,
   UploadCapturaResposta,
 } from "../contracts/urbs";
 import { apiSimulada } from "./fixtures";
 
-/**
- * As telas importam só este arquivo.
- * VITE_USE_FIXTURES=false passa a chamar a API. Os caminhos abaixo
- * são o rascunho para alinhar com A e B.
- */
-
 const usarExemplos = import.meta.env.VITE_USE_FIXTURES !== "false";
 const baseUrl = (import.meta.env.VITE_API_URL ?? "").replace(/\/$/, "");
 
 export const dadosSimulados = usarExemplos;
 
-const caminhos = {
-  sessao: "/sessao",
-  capturas: "/capturas",
-  fila: "/revisao/fila",
-  captura: (id: string) => `/revisao/capturas/${id}`,
-  decisao: (id: string) => `/revisao/capturas/${id}/decisao`,
-  reprocessar: (id: string) => `/revisao/capturas/${id}/reprocessar`,
-  mapa: "/consultas/mapa",
+type CapturaApi = {
+  captura_id: string;
+  latitude: number;
+  longitude: number;
+  precisao_metros: number;
+  capturada_em: string;
+  recebida_em: string;
+  estado_analise: CapturaDetalhe["estadoAnalise"];
+  situacao_analise: CapturaDetalhe["situacaoAnalise"];
+  buraco: CapturaDetalhe["buraco"];
+  descarte_irregular: CapturaDetalhe["descarteIrregular"];
+  origem: CapturaDetalhe["origem"];
 };
 
-async function http<T>(path: string, init: RequestInit | undefined, falhaEnvio: boolean): Promise<T> {
+type PontoApi = {
+  captura_id: string;
+  latitude: number;
+  longitude: number;
+  capturada_em: string;
+  categorias: PontoMapa["categorias"];
+  origem: PontoMapa["origem"];
+};
+
+type IndicadoresApi = {
+  total_capturas_com_indicios: number;
+  por_categoria: Indicadores["porCategoria"];
+  capturas_simuladas: number;
+};
+
+function mensagemDaResposta(corpo: unknown, fallback: string): string {
+  if (typeof corpo !== "object" || corpo === null || !("detail" in corpo)) return fallback;
+  const detalhe = corpo.detail;
+  if (typeof detalhe === "string") return detalhe;
+  if (Array.isArray(detalhe)) {
+    const mensagens = detalhe
+      .map((item) => typeof item === "object" && item !== null && "msg" in item ? String(item.msg) : "")
+      .filter(Boolean);
+    if (mensagens.length) return mensagens.join(" ");
+  }
+  return fallback;
+}
+
+function erroHttp(status: number, corpo: unknown, falhaEnvio: boolean): ErroApi {
+  if (status === 401) return { tipo: "sessao_expirada" };
+  if (status === 403) return { tipo: "acesso_negado" };
+  if (status === 413) {
+    return { tipo: "falha_envio", mensagem: "A foto precisa ter até 8 MiB. Refça a captura com uma imagem menor." };
+  }
+  if (falhaEnvio && status === 503) {
+    return {
+      tipo: "falha_envio",
+      mensagem: "A API não confirmou se a captura foi gravada. Mantenha esta foto e confirme com a equipe antes de enviá-la de novo.",
+    };
+  }
+
+  const fallback = status === 404
+    ? "A captura não está disponível para esta conta."
+    : status === 422
+      ? "Confira os dados enviados e o formato da imagem."
+      : "O serviço está indisponível agora. Tente novamente em instantes.";
+  const mensagem = mensagemDaResposta(corpo, fallback);
+  return falhaEnvio ? { tipo: "falha_envio", mensagem } : { tipo: "indisponivel", mensagem };
+}
+
+async function requisicao(
+  path: string,
+  accessToken: string,
+  init: RequestInit = {},
+  falhaEnvio = false,
+): Promise<Response> {
+  if (!accessToken) throw { tipo: "sessao_expirada" } satisfies ErroApi;
   if (!baseUrl) {
     throw {
-      tipo: "indisponivel",
+      tipo: falhaEnvio ? "falha_envio" : "indisponivel",
       mensagem: "Defina VITE_API_URL para falar com a API.",
     } satisfies ErroApi;
   }
 
+  const headers = new Headers(init.headers);
+  headers.set("Authorization", `Bearer ${accessToken}`);
   let resposta: Response;
   try {
-    resposta = await fetch(`${baseUrl}${path}`, { ...init, credentials: "include" });
+    resposta = await fetch(`${baseUrl}${path}`, { ...init, headers });
   } catch {
-    throw falhaEnvio
-      ? ({ tipo: "falha_envio", mensagem: "O envio falhou. Sua foto continua aqui." } satisfies ErroApi)
-      : ({ tipo: "indisponivel", mensagem: "Não foi possível concluir agora." } satisfies ErroApi);
+    throw {
+      tipo: falhaEnvio ? "falha_envio" : "indisponivel",
+      mensagem: falhaEnvio
+        ? "Não recebemos a confirmação do envio. Sua foto continua aqui; confirme se ela foi registrada antes de enviá-la de novo."
+        : "Não foi possível concluir agora. Confira a conexão e tente novamente.",
+    } satisfies ErroApi;
   }
 
-  if (resposta.status === 401) throw { tipo: "sessao_expirada" } satisfies ErroApi;
-  if (resposta.status === 403) throw { tipo: "acesso_negado" } satisfies ErroApi;
-  if (resposta.status === 400 && path === caminhos.sessao) {
-    throw { tipo: "credenciais" } satisfies ErroApi;
-  }
   if (!resposta.ok) {
-    throw falhaEnvio
-      ? ({ tipo: "falha_envio", mensagem: "O envio falhou. Sua foto continua aqui." } satisfies ErroApi)
-      : ({ tipo: "indisponivel", mensagem: "Não foi possível concluir agora." } satisfies ErroApi);
+    const corpo = await resposta.json().catch(() => null);
+    throw erroHttp(resposta.status, corpo, falhaEnvio);
   }
+  return resposta;
+}
 
+async function json<T>(path: string, accessToken: string, init?: RequestInit, falhaEnvio = false): Promise<T> {
+  const resposta = await requisicao(path, accessToken, init, falhaEnvio);
   if (resposta.status === 204) return undefined as T;
   return resposta.json() as Promise<T>;
 }
 
 const apiHttp = {
-  restaurar(perfil: Perfil | null) {
-    void perfil;
+  async obterSessao(accessToken: string): Promise<Sessao> {
+    return json<Sessao>("/sessao", accessToken);
   },
 
-  entrar(email: string, senha: string) {
-    return http<Sessao>(caminhos.sessao, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email, senha }),
-    }, false);
+  async enviarCaptura(dados: UploadCaptura, accessToken: string): Promise<UploadCapturaResposta> {
+    const corpo = new FormData();
+    corpo.set("imagem", dados.imagem, "captura.jpg");
+    corpo.set("latitude", String(dados.latitude));
+    corpo.set("longitude", String(dados.longitude));
+    corpo.set("precisao_metros", String(dados.precisaoMetros));
+    corpo.set("capturada_em", dados.capturadoEm);
+    const resposta = await json<{ captura_id: string; estado_captura: string }>(
+      "/capturas",
+      accessToken,
+      { method: "POST", body: corpo },
+      true,
+    );
+    return { capturaId: resposta.captura_id, estadoCaptura: resposta.estado_captura };
   },
 
-  async sair() {
-    await http<void>(caminhos.sessao, { method: "DELETE" }, false);
+  async obterCaptura(capturaId: string, accessToken: string): Promise<CapturaDetalhe> {
+    const resposta = await json<CapturaApi>(`/capturas/${encodeURIComponent(capturaId)}`, accessToken);
+    return {
+      capturaId: resposta.captura_id,
+      latitude: resposta.latitude,
+      longitude: resposta.longitude,
+      precisaoMetros: resposta.precisao_metros,
+      capturadoEm: resposta.capturada_em,
+      recebidoEm: resposta.recebida_em,
+      estadoAnalise: resposta.estado_analise,
+      situacaoAnalise: resposta.situacao_analise,
+      buraco: resposta.buraco,
+      descarteIrregular: resposta.descarte_irregular,
+      origem: resposta.origem,
+    };
   },
 
-  enviarCaptura(dados: UploadCaptura) {
-    const body = new FormData();
-    body.set("imagem", dados.imagem, "captura.jpg");
-    body.set("latitude", String(dados.latitude));
-    body.set("longitude", String(dados.longitude));
-    body.set("precisaoMetros", String(dados.precisaoMetros));
-    body.set("capturadoEm", dados.capturadoEm);
-    return http<UploadCapturaResposta>(caminhos.capturas, { method: "POST", body }, true);
+  obterImagem(capturaId: string, accessToken: string): Promise<Response> {
+    return requisicao(`/capturas/${encodeURIComponent(capturaId)}/imagem`, accessToken);
   },
 
-  listarFila() {
-    return http<CapturaResumo[]>(caminhos.fila, undefined, false);
+  async obterMapa(filtro: FiltroCategoria, accessToken: string): Promise<PontoMapa[]> {
+    const query = filtro === "todas" ? "" : `?categoria=${encodeURIComponent(filtro)}`;
+    const pontos = await json<PontoApi[]>(`/dashboard/mapa${query}`, accessToken);
+    return pontos.map((ponto) => ({
+      capturaId: ponto.captura_id,
+      latitude: ponto.latitude,
+      longitude: ponto.longitude,
+      capturadoEm: ponto.capturada_em,
+      categorias: ponto.categorias,
+      origem: ponto.origem,
+    }));
   },
 
-  obterCaptura(capturaId: string) {
-    return http<CapturaRevisao>(caminhos.captura(capturaId), undefined, false);
-  },
-
-  enviarDecisao(decisao: DecisaoEnviada) {
-    return http<DecisaoResposta>(caminhos.decisao(decisao.capturaId), {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(decisao),
-    }, false);
-  },
-
-  reprocessar(capturaId: string) {
-    return http<CapturaRevisao>(caminhos.reprocessar(capturaId), { method: "POST" }, false);
-  },
-
-  obterMapa() {
-    return http<MapaResposta>(caminhos.mapa, undefined, false);
+  async obterIndicadores(accessToken: string): Promise<Indicadores> {
+    const indicadores = await json<IndicadoresApi>("/dashboard/indicadores", accessToken);
+    return {
+      totalCapturasComIndicios: indicadores.total_capturas_com_indicios,
+      porCategoria: indicadores.por_categoria,
+      capturasSimuladas: indicadores.capturas_simuladas,
+    };
   },
 };
 
-export const api = usarExemplos ? apiSimulada : apiHttp;
+export const api = {
+  restaurar(perfil: Perfil | null) {
+    if (usarExemplos) apiSimulada.restaurar(perfil);
+  },
+
+  entrar(email: string, senha: string): Promise<Sessao> {
+    if (!usarExemplos) {
+      return Promise.reject({ tipo: "indisponivel", mensagem: "Use o login do Supabase." } satisfies ErroApi);
+    }
+    return apiSimulada.entrar(email, senha);
+  },
+
+  sair(): Promise<void> {
+    return usarExemplos ? apiSimulada.sair() : Promise.resolve();
+  },
+
+  obterSessao(accessToken: string): Promise<Sessao> {
+    return usarExemplos
+      ? Promise.reject({ tipo: "indisponivel", mensagem: "A sessão simulada não usa a API." } satisfies ErroApi)
+      : apiHttp.obterSessao(accessToken);
+  },
+
+  enviarCaptura(dados: UploadCaptura, accessToken: string): Promise<UploadCapturaResposta> {
+    return usarExemplos
+      ? apiSimulada.enviarCaptura(dados)
+      : apiHttp.enviarCaptura(dados, accessToken);
+  },
+
+  obterCaptura(capturaId: string, accessToken: string): Promise<CapturaDetalhe> {
+    return usarExemplos
+      ? apiSimulada.obterCaptura(capturaId)
+      : apiHttp.obterCaptura(capturaId, accessToken);
+  },
+
+  obterImagem(capturaId: string, accessToken: string): Promise<Blob> {
+    return usarExemplos
+      ? apiSimulada.obterImagem(capturaId)
+      : apiHttp.obterImagem(capturaId, accessToken).then((resposta) => resposta.blob());
+  },
+
+  obterMapa(filtro: FiltroCategoria, accessToken: string): Promise<PontoMapa[]> {
+    return usarExemplos
+      ? apiSimulada.obterMapa(filtro)
+      : apiHttp.obterMapa(filtro, accessToken);
+  },
+
+  obterIndicadores(accessToken: string): Promise<Indicadores> {
+    return usarExemplos
+      ? apiSimulada.obterIndicadores()
+      : apiHttp.obterIndicadores(accessToken);
+  },
+};

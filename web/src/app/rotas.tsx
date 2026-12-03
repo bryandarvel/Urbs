@@ -5,8 +5,7 @@ import { useSessao } from "../shared/auth/sessao";
 import { Estado } from "../shared/ui/Estado";
 import { LoginPage } from "../features/login/LoginPage";
 import { ColetaPage } from "../features/coleta/ColetaPage";
-import { FilaPage } from "../features/revisao/FilaPage";
-import { RevisaoPage } from "../features/revisao/RevisaoPage";
+import { CapturaPage } from "../features/capturas/CapturaPage";
 import { DashboardPage } from "../features/dashboard/DashboardPage";
 
 function AcessoNegado() {
@@ -26,16 +25,24 @@ function ExigirPerfil({ perfil, children }: { perfil: Perfil; children: ReactNod
   return children;
 }
 
+function ExigirSessao({ children }: { children: ReactNode }) {
+  const { perfil } = useSessao();
+  return perfil ? children : <Navigate to="/login" replace />;
+}
+
 function Inicio() {
   const { perfil } = useSessao();
   if (perfil === "coletor") return <Navigate to="/coleta" replace />;
-  if (perfil === "revisor") return <Navigate to="/revisao" replace />;
+  if (perfil === "consulta") return <Navigate to="/dashboard" replace />;
   return <Navigate to="/login" replace />;
 }
 
 function Moldura({ children }: { children: ReactNode }) {
-  const { perfil, sair } = useSessao();
+  const { perfil, sair, carregando } = useSessao();
   const { pathname } = useLocation();
+  if (carregando) {
+    return <main className="conteudo"><Estado tipo="carregando" titulo="Restaurando a sessão." /></main>;
+  }
   if (!perfil || pathname === "/login") return children;
 
   return (
@@ -44,13 +51,11 @@ function Moldura({ children }: { children: ReactNode }) {
       <header className="topo">
         <p className="marca">Urbs</p>
         <nav className="nav" aria-label="Principal">
-          {perfil === "coletor" ? <Link to="/coleta" aria-current={pathname === "/coleta" ? "page" : undefined}>Coleta</Link> : null}
-          {perfil === "revisor" ? (
-            <>
-              <Link to="/revisao" aria-current={pathname.startsWith("/revisao") ? "page" : undefined}>Fila</Link>
-              <Link to="/dashboard" aria-current={pathname === "/dashboard" ? "page" : undefined}>Dashboard</Link>
-            </>
-          ) : null}
+          {perfil === "coletor" ? (
+            <Link to="/coleta" aria-current={pathname === "/coleta" ? "page" : undefined}>Coleta</Link>
+          ) : (
+            <Link to="/dashboard" aria-current={pathname === "/dashboard" ? "page" : undefined}>Dashboard</Link>
+          )}
           <button className="botao-secundario" type="button" onClick={sair}>Sair</button>
         </nav>
       </header>
@@ -60,14 +65,15 @@ function Moldura({ children }: { children: ReactNode }) {
 }
 
 export function Rotas() {
+  const { perfil } = useSessao();
   return (
     <Moldura>
       <Routes>
-        <Route path="/login" element={<LoginPage />} />
+        <Route path="/login" element={perfil ? <Inicio /> : <LoginPage />} />
         <Route path="/coleta" element={<ExigirPerfil perfil="coletor"><ColetaPage /></ExigirPerfil>} />
-        <Route path="/revisao" element={<ExigirPerfil perfil="revisor"><FilaPage /></ExigirPerfil>} />
-        <Route path="/revisao/:capturaId" element={<ExigirPerfil perfil="revisor"><RevisaoPage /></ExigirPerfil>} />
-        <Route path="/dashboard" element={<ExigirPerfil perfil="revisor"><DashboardPage /></ExigirPerfil>} />
+        <Route path="/dashboard" element={<ExigirPerfil perfil="consulta"><DashboardPage /></ExigirPerfil>} />
+        <Route path="/capturas/:capturaId" element={<ExigirSessao><CapturaPage /></ExigirSessao>} />
+        <Route path="/" element={<Inicio />} />
         <Route path="*" element={<Inicio />} />
       </Routes>
     </Moldura>

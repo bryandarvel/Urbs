@@ -1,38 +1,25 @@
-import type { AcaoDecisao, Categoria, EstadoAnalise } from "./contracts/urbs";
+import type { Categoria, Classificacao, SituacaoAnalise } from "./contracts/urbs";
 
 export const rotuloCategoria: Record<Categoria, string> = {
   buraco: "Buraco",
   descarte_irregular: "Descarte irregular",
 };
 
-export const rotuloEstadoCurto: Record<EstadoAnalise, string> = {
-  pendente: "Pendente",
-  falha: "Falha",
-  inconclusiva: "Inconclusiva",
-  sem_achados: "Sem achados",
-  com_sugestoes: "Com sugestões",
+export const rotuloSituacao: Record<SituacaoAnalise, string> = {
+  pendente: "A análise ainda está em andamento.",
+  falha: "A análise falhou e precisa de atenção.",
+  sem_achados: "A análise não detectou indícios.",
+  inconclusivo: "A análise não chegou a uma conclusão.",
+  com_indicios: "A análise detectou indícios.",
 };
 
-export const rotuloEstado: Record<EstadoAnalise, string> = {
-  pendente: "A análise ainda está em andamento. Atualize em instantes.",
-  falha: "A análise falhou.",
-  inconclusiva: "A análise não chegou a uma conclusão. Decida manualmente.",
-  sem_achados: "Nenhuma categoria sugerida.",
-  com_sugestoes: "Há sugestões do modelo para revisar. As originais permanecem abaixo.",
+export const rotuloClassificacao: Record<Classificacao, string> = {
+  presente: "Indício detectado",
+  ausente: "Nenhum indício detectado",
+  inconclusivo: "Inconclusivo",
 };
-
-export const rotuloAcao: Record<AcaoDecisao, string> = {
-  confirmar: "Confirmada",
-  corrigir: "Corrigida",
-  acrescentar: "Acrescentada",
-  rejeitar: "Rejeitada",
-};
-
-export function outraCategoria(categoria: Categoria): Categoria {
-  return categoria === "buraco" ? "descarte_irregular" : "buraco";
-}
 
 export function textoCategorias(categorias: Categoria[]): string {
-  if (categorias.length === 0) return "Nenhuma categoria confirmada";
+  if (categorias.length === 0) return "Nenhum indício detectado";
   return categorias.map((categoria) => rotuloCategoria[categoria]).join(" e ");
 }

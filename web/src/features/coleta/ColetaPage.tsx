@@ -1,9 +1,13 @@
 import { useEffect, useRef, useState } from "react";
+import { Link } from "react-router-dom";
 import { ehErroApi } from "../../shared/contracts/urbs";
 import { api, dadosSimulados } from "../../shared/api/client";
 import { useSessao } from "../../shared/auth/sessao";
-import { horarioComFuso } from "../../shared/horario";
+import { formatarHorario, horarioComFuso } from "../../shared/horario";
 import { AvisoSimulado, Estado } from "../../shared/ui/Estado";
+
+const MAX_FOTO_BYTES = 8 * 1024 * 1024;
+const MAX_PIXELS = 24_000_000;
 
 type Previa = {
   blob: Blob;
@@ -15,31 +19,47 @@ type Previa = {
 };
 
 export function ColetaPage() {
-  const { expirar } = useSessao();
+  const { accessToken, expirar } = useSessao();
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
+  const previaUrlRef = useRef<string | null>(null);
   const [cameraLigada, setCameraLigada] = useState(false);
   const [previa, setPrevia] = useState<Previa | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
   const [capturaId, setCapturaId] = useState<string | null>(null);
 
-  useEffect(() => () => pararCamera(streamRef.current), []);
-
-  function pararCamera(stream: MediaStream | null) {
-    stream?.getTracks().forEach((trilha) => trilha.stop());
+  useEffect(() => () => {
+    streamRef.current?.getTracks().forEach((trilha) => trilha.stop());
     streamRef.current = null;
+    if (previaUrlRef.current) URL.revokeObjectURL(previaUrlRef.current);
+  }, []);
+
+  function limparPrevia() {
+    if (previaUrlRef.current) URL.revokeObjectURL(previaUrlRef.current);
+    previaUrlRef.current = null;
+    setPrevia(null);
+  }
+
+  function pararCamera() {
+    streamRef.current?.getTracks().forEach((trilha) => trilha.stop());
+    streamRef.current = null;
+    if (videoRef.current) videoRef.current.srcObject = null;
     setCameraLigada(false);
   }
 
   async function abrirCamera() {
     setAviso(null);
     setCapturaId(null);
-    if (previa) URL.revokeObjectURL(previa.url);
-    setPrevia(null);
+    limparPrevia();
+    pararCamera();
+    if (!navigator.mediaDevices?.getUserMedia) {
+      setAviso("Este navegador não disponibiliza a câmera. Abra a demo em HTTPS em um navegador compatível.");
+      return;
+    }
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: "environment" },
+        video: { facingMode: { ideal: "environment" } },
         audio: false,
       });
       streamRef.current = stream;
@@ -49,29 +69,24 @@ export function ColetaPage() {
       }
       setCameraLigada(true);
     } catch {
-      setAviso("A câmera não foi autorizada. Libere a câmera nas configurações do navegador e tente de novo.");
+      pararCamera();
+      setAviso("A câmera não foi autorizada ou falhou. Libere o acesso à câmera e tente de novo.");
     }
   }
 
   async function fotografar() {
     const video = videoRef.current;
-    if (!video || !video.videoWidth) {
+    if (!video || !video.videoWidth || !video.videoHeight) {
       setAviso("A câmera ainda não entregou uma imagem. Espere um instante e tente de novo.");
       return;
     }
 
-    const canvas = document.createElement("canvas");
-    canvas.width = video.videoWidth;
-    canvas.height = video.videoHeight;
-    const contexto = canvas.getContext("2d");
-    if (!contexto) {
-      setAviso("Não foi possível ler a imagem da câmera. Tente de novo.");
-      return;
-    }
-    contexto.drawImage(video, 0, 0);
-    const blob = await new Promise<Blob | null>((resolver) => canvas.toBlob(resolver, "image/jpeg", 0.9));
-    if (!blob) {
-      setAviso("Não foi possível guardar a foto. Tente de novo.");
+    let blob: Blob;
+    const capturadoEm = horarioComFuso();
+    try {
+      blob = await imagemComLimite(video);
+    } catch (falha) {
+      setAviso(falha instanceof Error ? falha.message : "Não foi possível guardar a foto. Tente de novo.");
       return;
     }
 
@@ -83,29 +98,30 @@ export function ColetaPage() {
           maximumAge: 0,
         });
       });
+      const url = URL.createObjectURL(blob);
+      previaUrlRef.current = url;
       setPrevia({
         blob,
-        url: URL.createObjectURL(blob),
+        url,
         latitude: posicao.coords.latitude,
         longitude: posicao.coords.longitude,
         precisaoMetros: posicao.coords.accuracy,
-        capturadoEm: horarioComFuso(),
+        capturadoEm,
       });
       setAviso(null);
-      pararCamera(streamRef.current);
+      pararCamera();
     } catch {
-      setAviso("A localização não foi autorizada ou o GPS falhou. Libere a localização e tente de novo.");
+      setAviso("A localização não foi autorizada ou o GPS falhou. Libere o acesso à localização e tente de novo.");
     }
   }
 
   function refazer() {
-    if (previa) URL.revokeObjectURL(previa.url);
-    setPrevia(null);
+    limparPrevia();
     void abrirCamera();
   }
 
   async function enviar() {
-    if (!previa) return;
+    if (!previa || !accessToken) return;
     setEnviando(true);
     setAviso(null);
     try {
@@ -115,9 +131,9 @@ export function ColetaPage() {
         longitude: previa.longitude,
         precisaoMetros: previa.precisaoMetros,
         capturadoEm: previa.capturadoEm,
-      });
+      }, accessToken);
       setCapturaId(resposta.capturaId);
-    } catch (falha) {
+    } catch (falha: unknown) {
       if (ehErroApi(falha) && falha.tipo === "sessao_expirada") {
         expirar();
         return;
@@ -126,18 +142,16 @@ export function ColetaPage() {
         setAviso("Esta conta não pode enviar capturas.");
         return;
       }
-      const mensagem = ehErroApi(falha) && "mensagem" in falha
+      setAviso(ehErroApi(falha) && "mensagem" in falha
         ? falha.mensagem
-        : "O envio falhou. Sua foto continua aqui. Toque em tentar de novo.";
-      setAviso(mensagem);
+        : "O envio falhou. Sua foto continua aqui; tente de novo.");
     } finally {
       setEnviando(false);
     }
   }
 
   function novaColeta() {
-    if (previa) URL.revokeObjectURL(previa.url);
-    setPrevia(null);
+    limparPrevia();
     setCapturaId(null);
     setAviso(null);
   }
@@ -149,11 +163,10 @@ export function ColetaPage() {
       <p>Fotografe o ponto, confira a prévia e envie com a localização do aparelho.</p>
       {aviso ? <Estado tipo="aviso" titulo={aviso} /> : null}
       {capturaId ? (
-        <Estado
-          tipo="sucesso"
-          titulo={`Registro enviado. Código: ${capturaId}`}
-          detalhe="Guarde esse código se for procurar a captura na revisão."
-        />
+        <>
+          <Estado tipo="sucesso" titulo={`Registro enviado. Código: ${capturaId}`} />
+          <p><Link to={`/capturas/${encodeURIComponent(capturaId)}`}>Acompanhar a análise desta captura</Link></p>
+        </>
       ) : null}
 
       {!capturaId && !previa ? (
@@ -163,17 +176,14 @@ export function ColetaPage() {
             playsInline
             muted
             autoPlay
+            aria-label="Prévia da câmera"
             style={{ display: cameraLigada ? "block" : "none" }}
           />
           <div className="acoes">
             {cameraLigada ? (
-              <button className="botao" type="button" onClick={() => void fotografar()}>
-                Tirar foto
-              </button>
+              <button className="botao" type="button" onClick={() => void fotografar()}>Tirar foto</button>
             ) : (
-              <button className="botao" type="button" onClick={() => void abrirCamera()}>
-                Abrir câmera
-              </button>
+              <button className="botao" type="button" onClick={() => void abrirCamera()}>Abrir câmera</button>
             )}
           </div>
         </div>
@@ -186,7 +196,7 @@ export function ColetaPage() {
             Latitude {previa.latitude.toFixed(5)}, longitude {previa.longitude.toFixed(5)}, precisão{" "}
             {Math.round(previa.precisaoMetros)} m.
           </p>
-          <p>Horário da captura: {previa.capturadoEm}</p>
+          <p>Horário da captura: {formatarHorario(previa.capturadoEm)}</p>
           <div className="acoes">
             <button className="botao" type="button" onClick={() => void enviar()} disabled={enviando}>
               {enviando ? "Enviando…" : "Enviar"}
@@ -203,11 +213,35 @@ export function ColetaPage() {
         </div>
       ) : null}
 
-      {capturaId ? (
-        <button className="botao" type="button" onClick={novaColeta}>
-          Nova coleta
-        </button>
-      ) : null}
+      {capturaId ? <button className="botao" type="button" onClick={novaColeta}>Nova coleta</button> : null}
     </section>
   );
+}
+
+async function imagemComLimite(video: HTMLVideoElement): Promise<Blob> {
+  const pixels = video.videoWidth * video.videoHeight;
+  const escala = Math.min(1, Math.sqrt(MAX_PIXELS / pixels));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.max(1, Math.floor(video.videoWidth * escala));
+  canvas.height = Math.max(1, Math.floor(video.videoHeight * escala));
+  const contexto = canvas.getContext("2d");
+  if (!contexto) throw new Error("Não foi possível ler a imagem da câmera. Tente de novo.");
+
+  let qualidade = 0.86;
+  while (true) {
+    contexto.drawImage(video, 0, 0, canvas.width, canvas.height);
+    const blob = await new Promise<Blob | null>((resolver) => canvas.toBlob(resolver, "image/jpeg", qualidade));
+    if (!blob) throw new Error("Não foi possível guardar a foto. Tente de novo.");
+    if (blob.size <= MAX_FOTO_BYTES) return blob;
+    if (qualidade > 0.56) {
+      qualidade -= 0.1;
+      continue;
+    }
+    if (Math.max(canvas.width, canvas.height) <= 640) {
+      throw new Error("A foto excede 8 MiB. Aproxime-se e tente novamente.");
+    }
+    canvas.width = Math.max(1, Math.floor(canvas.width * 0.8));
+    canvas.height = Math.max(1, Math.floor(canvas.height * 0.8));
+    qualidade = 0.76;
+  }
 }
