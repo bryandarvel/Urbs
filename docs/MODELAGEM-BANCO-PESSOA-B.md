@@ -1,6 +1,6 @@
 # Modelagem e revisão técnica — Pessoa B
 
-Status: proposta de modelagem e revisão estática do commit 430ce3df7f8d4704c1dab101ad651063261c8c32. Os testes PostgreSQL e a verificação no projeto Supabase ainda precisam ser executados antes do aceite.
+Status: modelagem atualizada e revisão estática do commit 430ce3df7f8d4704c1dab101ad651063261c8c32. Registrei abaixo as evidências locais informadas pela Pessoa A. Falta o ensaio hospedado no Supabase; por isso o aceite segue pendente.
 
 ## DER
 
@@ -100,16 +100,32 @@ Não proponho índice de categoria ou estado adicional sem plano de execução e
 - reivindicar bloqueia a captura com FOR UPDATE e SKIP LOCKED; lease expirado é marcado como falha/execucao_interrompida, e uma nova tentativa usa número maior.
 - finalizar bloqueia a captura e exige que a tentativa ainda seja a última, esteja em_execucao e não tenha expirado. Atualização do histórico e publicação em resultados_atuais ocorrem na mesma transação. Resposta atrasada de tentativa velha não publica.
 - Consultas de mapa e indicadores fazem join de capturas com resultados_atuais, sem agregar analise_tentativas; por isso tentativas históricas não duplicam ponto ou contagem.
-- Semântica para documentar/confirmar: a tarefa descreve “interrompida” como estado, enquanto 0002 implementa falha com codigo_falha='execucao_interrompida'. A restrição atual comporta os quatro estados indicados na tabela acima. Confirmar com Pessoa A se a representação por código de falha é o contrato aceito.
+- Estado terminal por expiração: conforme atualização da tarefa, o executor registra estado='falha' com codigo_falha='execucao_interrompida'. A tabela de tentativas exige numero > 0; a sequência crescente é atribuída pelo executor sob bloqueio da captura. Os checks validam presença e ausência dos horários conforme o estado; o executor registra os horários em ordem cronológica.
 - Downgrade remove analise_tentativas e tentativa_numero, portanto descarta o histórico e vínculo introduzidos em 0002. Fazer rollback somente se essa perda for aceitável no banco descartável.
 
-## Validação e evidências
+## Aceite técnico da Pessoa B
 
-A inspeção documental confirmou que o repositório contém testes para:
-- migração a partir de 0001 com capturas, resultado concluído, pendente e captura sem resultado;
-- FK rejeitando resultado que aponta para tentativa/captura inexistente;
-- tentativa concorrente única, recuperação do lease e rejeição da publicação tardia;
-- reprocessamento sem duplicar o ponto, com duas categorias contadas uma vez cada;
-- falha posterior substituindo o resultado vigente sem apagar o histórico.
+- Decisão — Pendente
+- Commit revisado — 430ce3df7f8d4704c1dab101ad651063261c8c32
+- Revisão Alembic aplicada — 0002_analise_tentativas, conforme evidência local informada pela Pessoa A
+- Data e ambiente do ensaio — Data não informada; PostgreSQL 18.6 local descartável, conforme relato da Pessoa A
+- Evidência local aproveitada — A Pessoa A informou 24 testes aprovados com os mesmos arquivos do commit revisado e um ensaio local separado de RLS com role sem BYPASSRLS.
 
-**Execução ainda pendente:** não foi possível clonar o repositório neste ambiente porque a resolução de github.com está bloqueada. Não executei os testes, Alembic nem verifiquei RLS no Supabase. Configure URBS_TEST_POSTGRES_URL para PostgreSQL descartável conforme README, rode os testes de integração e a suíte completa, e registre aqui saída, versão do servidor e confirmação do teste de acesso com role sem privilégios. Este documento não declara aceite até essas verificações serem realizadas.
+| Cenário | Resultado observado | Situação | Evidência |
+|---|---|---|---|
+| Migração, histórico e concorrência | A Pessoa A informou 24 testes aprovados no PostgreSQL 18.6; a suíte contém testes de migração de banco vazio e de 0001 com dados, FK composta, concorrência e recuperação após expiração. | Passou localmente, conforme relato da Pessoa A; não repetido por Pessoa B neste ambiente. | Relato incluído em TAREFAS-PESSOA-B (2).md; commit 430ce3d. |
+| Acesso direto às tabelas | Role local sem BYPASSRLS, com permissão de SELECT, obteve zero linhas nas três tabelas, mesmo com dados de teste. | Passou no ensaio local, conforme relato da Pessoa A; Supabase hospedado pendente. | Relato incluído em TAREFAS-PESSOA-B (2).md. |
+| Acesso direto à foto privada | Sem credencial de servidor, o endereço público e token comum não devem retornar a foto. | Pendente | Executar no bucket privado do Supabase de desenvolvimento. |
+| Envio e leitura da própria captura | Coletor A deve receber 201 no envio e 200 no detalhe/imagem. | Pendente no Supabase hospedado | Requer API configurada e conta de teste da Pessoa A. |
+| Bloqueio entre coletores | Coletor B deve receber 404 ao tentar abrir detalhe e imagem da captura do coletor A. | Pendente no Supabase hospedado | Requer duas contas de coletor e foto de teste. |
+| Permissões do perfil de consulta | Consulta deve acessar detalhe/imagem/mapa/indicadores; não deve enviar foto. Coletor não deve abrir dashboard. | Pendente no Supabase hospedado | Requer contas de consulta e coletor configuradas pela Pessoa A. |
+| Mapa e indicadores com duas categorias | Teste local da suíte cobre um ponto por captura e contagem uma vez no total e em cada categoria presente. | Passou localmente, conforme relato da Pessoa A; ensaio hospedado pendente. | Relato dos 24 testes pela Pessoa A; commit 430ce3d. |
+
+### Achados e pendências
+
+- Cenário e reprodução — executar os cenários hospedados da tabela acima com duas contas de coletor, uma conta de consulta e uma foto sintética.
+- Efeito observado e impacto — ainda não há evidência do Supabase hospedado; sem ela, o isolamento real do projeto e do bucket não está confirmado.
+- Ajuste proposto ou dependência — Pessoa A prepara API, banco migrado, bucket privado e contas de teste; Pessoa B acompanha o ensaio e registra códigos HTTP e contagens.
+- Pessoa responsável — Pessoa A (preparar ambiente); Pessoa B (executar/registrar e decidir aceite).
+
+A evidência local acima foi fornecida pela Pessoa A no arquivo de atualização da tarefa; não foi executada nem reproduzida por Pessoa B neste ambiente. Portanto, não declarar aceite até concluir os cenários hospedados aplicáveis.
