@@ -1,0 +1,91 @@
+import type { ReactNode } from "react";
+import { Link, Navigate, Route, Routes, useLocation } from "react-router-dom";
+import type { Perfil } from "../shared/contracts/urbs";
+import { useSessao } from "../shared/auth/sessao";
+import { Estado } from "../shared/ui/Estado";
+import { LoginPage } from "../features/login/LoginPage";
+import { CadastroPage } from "../features/login/CadastroPage";
+import SignInPageDemo from "../components/sign-in-page-demo";
+import { ColetaPage } from "../features/coleta/ColetaPage";
+import { CapturaPage } from "../features/capturas/CapturaPage";
+import { DashboardPage } from "../features/dashboard/DashboardPage";
+import { LandingPage } from "../features/landing/LandingPage";
+import { UrbsLogo } from "../shared/ui/UrbsLogo";
+
+function AcessoNegado() {
+  return (
+    <Estado
+      tipo="erro"
+      titulo="Acesso negado."
+      detalhe="Esta conta não abre esta tela. Entre com o perfil correspondente."
+    />
+  );
+}
+
+function ExigirPerfil({ perfil, children }: { perfil: Perfil; children: ReactNode }) {
+  const { perfil: atual } = useSessao();
+  if (!atual) return <Navigate to="/login" replace />;
+  if (atual !== perfil) return <AcessoNegado />;
+  return children;
+}
+
+function ExigirSessao({ children }: { children: ReactNode }) {
+  const { perfil } = useSessao();
+  return perfil ? children : <Navigate to="/login" replace />;
+}
+
+function Inicio() {
+  const { perfil } = useSessao();
+  if (perfil === "coletor") return <Navigate to="/coleta" replace />;
+  if (perfil === "consulta") return <Navigate to="/dashboard" replace />;
+  return <LandingPage />;
+}
+
+function Moldura({ children }: { children: ReactNode }) {
+  const { perfil, sair, carregando } = useSessao();
+  const { pathname } = useLocation();
+  if (pathname.replace(/\/$/, "") === "/sign-in-page") return children;
+  if (carregando) {
+    return <main className="conteudo"><Estado tipo="carregando" titulo="Restaurando a sessão." /></main>;
+  }
+  if (!perfil || pathname === "/login") return children;
+
+  return (
+    <div className="moldura">
+      <a className="pular" href="#conteudo">Pular para o conteúdo</a>
+      <header className="topo">
+        <Link className="marca marca-link" to="/" aria-label="Urbs, página inicial">
+          <UrbsLogo className="marca-logo" />
+          <span>URBS</span>
+        </Link>
+        <nav className="nav" aria-label="Principal">
+          {perfil === "coletor" ? (
+            <Link to="/coleta" aria-current={pathname === "/coleta" ? "page" : undefined}>Coleta</Link>
+          ) : (
+            <Link to="/dashboard" aria-current={pathname === "/dashboard" ? "page" : undefined}>Dashboard</Link>
+          )}
+          <button className="botao-secundario" type="button" onClick={sair}>Sair</button>
+        </nav>
+      </header>
+      <main className="conteudo" id="conteudo">{children}</main>
+    </div>
+  );
+}
+
+export function Rotas() {
+  const { perfil } = useSessao();
+  return (
+    <Moldura>
+      <Routes>
+        <Route path="/sign-in-page" element={<SignInPageDemo />} />
+        <Route path="/login" element={perfil ? <Inicio /> : <LoginPage />} />
+        <Route path="/cadastro" element={perfil ? <Inicio /> : <CadastroPage />} />
+        <Route path="/coleta" element={<ExigirPerfil perfil="coletor"><ColetaPage /></ExigirPerfil>} />
+        <Route path="/dashboard" element={<ExigirPerfil perfil="consulta"><DashboardPage /></ExigirPerfil>} />
+        <Route path="/capturas/:capturaId" element={<ExigirSessao><CapturaPage /></ExigirSessao>} />
+        <Route path="/" element={<Inicio />} />
+        <Route path="*" element={<Inicio />} />
+      </Routes>
+    </Moldura>
+  );
+}
