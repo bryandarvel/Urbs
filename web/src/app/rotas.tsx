@@ -4,6 +4,8 @@ import type { Perfil } from "../shared/contracts/urbs";
 import { useSessao } from "../shared/auth/sessao";
 import { Estado } from "../shared/ui/Estado";
 import { LoginPage } from "../features/login/LoginPage";
+import { CadastroPage } from "../features/login/CadastroPage";
+import SignInPageDemo from "../components/sign-in-page-demo";
 import { ColetaPage } from "../features/coleta/ColetaPage";
 import { CapturaPage } from "../features/capturas/CapturaPage";
 import { DashboardPage } from "../features/dashboard/DashboardPage";
@@ -42,6 +44,7 @@ function Inicio() {
 function Moldura({ children }: { children: ReactNode }) {
   const { perfil, sair, carregando } = useSessao();
   const { pathname } = useLocation();
+  if (pathname.replace(/\/$/, "") === "/sign-in-page") return children;
   if (carregando) {
     return <main className="conteudo"><Estado tipo="carregando" titulo="Restaurando a sessão." /></main>;
   }
@@ -74,7 +77,9 @@ export function Rotas() {
   return (
     <Moldura>
       <Routes>
+        <Route path="/sign-in-page" element={<SignInPageDemo />} />
         <Route path="/login" element={perfil ? <Inicio /> : <LoginPage />} />
+        <Route path="/cadastro" element={perfil ? <Inicio /> : <CadastroPage />} />
         <Route path="/coleta" element={<ExigirPerfil perfil="coletor"><ColetaPage /></ExigirPerfil>} />
         <Route path="/dashboard" element={<ExigirPerfil perfil="consulta"><DashboardPage /></ExigirPerfil>} />
         <Route path="/capturas/:capturaId" element={<ExigirSessao><CapturaPage /></ExigirSessao>} />
