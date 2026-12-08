@@ -7,6 +7,8 @@ import { LoginPage } from "../features/login/LoginPage";
 import { ColetaPage } from "../features/coleta/ColetaPage";
 import { CapturaPage } from "../features/capturas/CapturaPage";
 import { DashboardPage } from "../features/dashboard/DashboardPage";
+import { LandingPage } from "../features/landing/LandingPage";
+import { UrbsLogo } from "../shared/ui/UrbsLogo";
 
 function AcessoNegado() {
   return (
@@ -34,7 +36,7 @@ function Inicio() {
   const { perfil } = useSessao();
   if (perfil === "coletor") return <Navigate to="/coleta" replace />;
   if (perfil === "consulta") return <Navigate to="/dashboard" replace />;
-  return <Navigate to="/login" replace />;
+  return <LandingPage />;
 }
 
 function Moldura({ children }: { children: ReactNode }) {
@@ -49,7 +51,10 @@ function Moldura({ children }: { children: ReactNode }) {
     <div className="moldura">
       <a className="pular" href="#conteudo">Pular para o conteúdo</a>
       <header className="topo">
-        <p className="marca">Urbs</p>
+        <Link className="marca marca-link" to="/" aria-label="Urbs, página inicial">
+          <UrbsLogo className="marca-logo" />
+          <span>URBS</span>
+        </Link>
         <nav className="nav" aria-label="Principal">
           {perfil === "coletor" ? (
             <Link to="/coleta" aria-current={pathname === "/coleta" ? "page" : undefined}>Coleta</Link>

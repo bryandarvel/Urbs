@@ -1,9 +1,10 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { Navigate, useNavigate } from "react-router-dom";
+import { Link, Navigate, useNavigate } from "react-router-dom";
 import { ehErroApi } from "../../shared/contracts/urbs";
 import { useSessao } from "../../shared/auth/sessao";
 import { dadosSimulados } from "../../shared/api/client";
 import { AvisoSimulado, Estado } from "../../shared/ui/Estado";
+import { UrbsLogo } from "../../shared/ui/UrbsLogo";
 
 export function LoginPage() {
   const { entrar, perfil, aviso, limparAviso } = useSessao();
@@ -43,9 +44,14 @@ export function LoginPage() {
   if (perfil) return <Navigate to={perfil === "coletor" ? "/coleta" : "/dashboard"} replace />;
 
   return (
-    <main className="conteudo" id="conteudo">
-      <div className="painel coleta">
+    <main className="pagina-login" id="conteudo">
+      <Link className="login-voltar" to="/">
+        <UrbsLogo className="login-voltar__logo" />
+        <span><strong>URBS</strong><small>Voltar ao início</small></span>
+      </Link>
+      <div className="painel coleta login-painel">
         <h1>Entrar no Urbs</h1>
+        <p className="login-descricao">Acesse a plataforma para registrar ocorrências ou consultar o mapa da cidade.</p>
         {dadosSimulados ? (
           <AvisoSimulado>
             Demo: coletor@demo.urbs / coleta123 e consulta@demo.urbs / consulta123.

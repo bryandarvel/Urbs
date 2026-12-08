@@ -86,8 +86,15 @@ export function DashboardPage() {
     || (pontos?.some((ponto) => ponto.origem === "simulada") ?? false);
 
   return (
-    <section>
-      <h1>Mapa e indicadores</h1>
+    <section className="dashboard-page">
+      <header className="tela-cabecalho dashboard-cabecalho">
+        <div>
+          <p className="tela-eyebrow">Área de consulta</p>
+          <h1>Mapa e indicadores</h1>
+          <p>Acompanhe as capturas com indícios e explore os resultados por categoria.</p>
+        </div>
+        <span className="dashboard-selo">Equipe consultora</span>
+      </header>
       {incluiSimulados ? <AvisoSimulado>Os pontos simulados estão identificados na origem do registro.</AvisoSimulado> : null}
       {erro ? <Estado tipo="erro" titulo={erro} /> : null}
       {(pontos === null || indicadores === null) && !erro
@@ -110,43 +117,55 @@ export function DashboardPage() {
             ))}
           </div>
 
-          <div className="indicadores" aria-label="Totais gerais de capturas com indícios">
-            <article>
+          <div className="indicadores dashboard-indicadores" aria-label="Totais gerais de capturas com indícios">
+            <article className="dashboard-metrica dashboard-metrica--principal">
               <span>Total de capturas com indícios</span>
               <strong>{indicadores.totalCapturasComIndicios}</strong>
+              <small>Capturas únicas</small>
             </article>
-            <article>
+            <article className="dashboard-metrica">
               <span>Buraco</span>
               <strong>{indicadores.porCategoria.buraco}</strong>
+              <small>Com indício detectado</small>
             </article>
-            <article>
+            <article className="dashboard-metrica">
               <span>Descarte irregular</span>
               <strong>{indicadores.porCategoria.descarte_irregular}</strong>
+              <small>Com indício detectado</small>
             </article>
           </div>
 
           {visiveis.length === 0 ? <Estado tipo="vazio" titulo="Nenhuma captura com indícios neste filtro." /> : null}
 
-          <MapContainer className="mapa" center={[-25.43, -49.27]} zoom={12} scrollWheelZoom={false}>
-            <TileLayer
-              attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-              url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-            />
-            <AjustarVista pontos={visiveis} />
-            {visiveis.map((ponto) => (
-              <Marker key={ponto.capturaId} position={[ponto.latitude, ponto.longitude]} icon={icone}>
-                <Popup>
-                  <strong>{textoCategorias(ponto.categorias)}</strong>
-                  <br />
-                  Origem: {ponto.origem === "simulada" ? "Simulada" : "Modelo"}
-                  <br />
-                  <Link to={`/capturas/${encodeURIComponent(ponto.capturaId)}`}>Ver captura</Link>
-                </Popup>
-              </Marker>
-            ))}
-          </MapContainer>
+          <section className="dashboard-mapa-painel" aria-labelledby="dashboard-mapa-titulo">
+            <div className="dashboard-subcabecalho">
+              <div>
+                <p className="tela-eyebrow">Visão territorial</p>
+                <h2 id="dashboard-mapa-titulo">Capturas no mapa</h2>
+              </div>
+              <span>{visiveis.length} {visiveis.length === 1 ? "ponto" : "pontos"}</span>
+            </div>
+            <MapContainer className="mapa" center={[-25.43, -49.27]} zoom={12} scrollWheelZoom={false}>
+              <TileLayer
+                attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+                url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+              />
+              <AjustarVista pontos={visiveis} />
+              {visiveis.map((ponto) => (
+                <Marker key={ponto.capturaId} position={[ponto.latitude, ponto.longitude]} icon={icone}>
+                  <Popup>
+                    <strong>{textoCategorias(ponto.categorias)}</strong>
+                    <br />
+                    Origem: {ponto.origem === "simulada" ? "Simulada" : "Modelo"}
+                    <br />
+                    <Link to={`/capturas/${encodeURIComponent(ponto.capturaId)}`}>Ver captura</Link>
+                  </Popup>
+                </Marker>
+              ))}
+            </MapContainer>
+          </section>
 
-          <h2>Capturas neste filtro</h2>
+          <h2 className="dashboard-lista-titulo">Capturas neste filtro</h2>
           {visiveis.length === 0 ? <p>Nenhum ponto para listar.</p> : (
             <ul className="lista">
               {visiveis.map((ponto) => (

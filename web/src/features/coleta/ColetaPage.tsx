@@ -5,6 +5,7 @@ import { api, dadosSimulados } from "../../shared/api/client";
 import { useSessao } from "../../shared/auth/sessao";
 import { formatarHorario, horarioComFuso } from "../../shared/horario";
 import { AvisoSimulado, Estado } from "../../shared/ui/Estado";
+import { UrbsLogo } from "../../shared/ui/UrbsLogo";
 
 const MAX_FOTO_BYTES = 8 * 1024 * 1024;
 const MAX_PIXELS = 24_000_000;
@@ -156,11 +157,28 @@ export function ColetaPage() {
     setAviso(null);
   }
 
+  const registroIniciado = Boolean(previa || capturaId);
+  const envioEmAndamento = Boolean(previa && !capturaId);
+
   return (
-    <section className="coleta">
-      <h1>Coleta</h1>
+    <section className="coleta coleta-page">
+      <header className="tela-cabecalho coleta-cabecalho">
+        <p className="tela-eyebrow">Registro em campo</p>
+        <h1>Registrar ocorrência</h1>
+        <p>Fotografe o ponto, confira a prévia e envie com a localização do aparelho.</p>
+      </header>
       {dadosSimulados ? <AvisoSimulado /> : null}
-      <p>Fotografe o ponto, confira a prévia e envie com a localização do aparelho.</p>
+      <ol className="coleta-etapas" aria-label="Etapas da coleta">
+        <li className={registroIniciado ? "coleta-etapa coleta-etapa--feita" : "coleta-etapa coleta-etapa--atual"} aria-current={!registroIniciado ? "step" : undefined}>
+          <span>01</span><strong>Foto</strong>
+        </li>
+        <li className={registroIniciado ? "coleta-etapa coleta-etapa--feita" : "coleta-etapa"}>
+          <span>02</span><strong>Localização</strong>
+        </li>
+        <li className={capturaId ? "coleta-etapa coleta-etapa--feita" : envioEmAndamento ? "coleta-etapa coleta-etapa--atual" : "coleta-etapa"} aria-current={envioEmAndamento ? "step" : undefined}>
+          <span>03</span><strong>Envio</strong>
+        </li>
+      </ol>
       {aviso ? <Estado tipo="aviso" titulo={aviso} /> : null}
       {capturaId ? (
         <>
@@ -170,7 +188,13 @@ export function ColetaPage() {
       ) : null}
 
       {!capturaId && !previa ? (
-        <div className="painel">
+        <div className="painel coleta-painel coleta-camera-painel">
+          {!cameraLigada ? (
+            <div className="coleta-camera-placeholder" aria-hidden="true">
+              <UrbsLogo />
+              <p>A prévia da câmera aparece aqui</p>
+            </div>
+          ) : null}
           <video
             ref={videoRef}
             playsInline
@@ -190,13 +214,22 @@ export function ColetaPage() {
       ) : null}
 
       {previa && !capturaId ? (
-        <div className="painel">
+        <div className="painel coleta-painel coleta-previa-painel">
           <img src={previa.url} alt="Prévia da foto antes do envio" />
-          <p>
-            Latitude {previa.latitude.toFixed(5)}, longitude {previa.longitude.toFixed(5)}, precisão{" "}
-            {Math.round(previa.precisaoMetros)} m.
-          </p>
-          <p>Horário da captura: {formatarHorario(previa.capturadoEm)}</p>
+          <div className="coleta-resumo">
+            <p>
+              <strong>Localização</strong>
+              <span>{previa.latitude.toFixed(5)}, {previa.longitude.toFixed(5)}</span>
+            </p>
+            <p>
+              <strong>Precisão estimada</strong>
+              <span>{Math.round(previa.precisaoMetros)} m</span>
+            </p>
+            <p>
+              <strong>Horário da captura</strong>
+              <span>{formatarHorario(previa.capturadoEm)}</span>
+            </p>
+          </div>
           <div className="acoes">
             <button className="botao" type="button" onClick={() => void enviar()} disabled={enviando}>
               {enviando ? "Enviando…" : "Enviar"}

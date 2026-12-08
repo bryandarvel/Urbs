@@ -96,9 +96,13 @@ export function CapturaPage() {
       : "aviso";
 
   return (
-    <section>
+    <section className="captura-page">
       <p><Link to={voltarPara}>Voltar</Link></p>
-      <h1>Captura {capturaId}</h1>
+      <header className="tela-cabecalho">
+        <p className="tela-eyebrow">Detalhe do registro</p>
+        <h1>Captura {capturaId}</h1>
+        <p>Imagem, localização e resultado vigente da análise.</p>
+      </header>
       {dadosSimulados || captura?.simulado || captura?.origem === "simulada" ? <AvisoSimulado /> : null}
       {erro ? <Estado tipo="erro" titulo={erro} /> : null}
       {!captura && !erro ? <Estado tipo="carregando" titulo="Carregando a captura." /> : null}
