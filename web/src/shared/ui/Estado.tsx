@@ -21,7 +21,7 @@ export function Estado({
 }) {
   return (
     <div className={`estado estado-${tipo}`} role={tipo === "erro" ? "alert" : "status"}>
-      <p className="estado-prefixo">{prefixo[tipo]}</p>
+      <p className="estado-prefixo">{tipo === "carregando" && <span className="estado-spinner" aria-hidden="true" />}{prefixo[tipo]}</p>
       <p className="estado-titulo">{titulo}</p>
       {detalhe ? <p>{detalhe}</p> : null}
     </div>

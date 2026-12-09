@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { SignInPage, signInHeroImage } from "../../components/ui/sign-in-page";
+import { UrbsLogo } from "../../shared/ui/UrbsLogo";
 
 export function CadastroPage() {
   const [resultado, setResultado] = useState<"senhas-diferentes" | "previa" | null>(null);
@@ -27,6 +28,12 @@ export function CadastroPage() {
         description="Preencha seus dados para começar no Urbs."
         theme="dark"
         heroImageSrc={signInHeroImage}
+        feedback={
+          <Link className="login-voltar" to="/">
+            <UrbsLogo className="login-voltar__logo" />
+            <span><strong>URBS</strong><small>Voltar ao início</small></span>
+          </Link>
+        }
         onSignIn={aoEnviar}
         footer={
           <>

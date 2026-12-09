@@ -3,7 +3,7 @@ from uuid import UUID
 
 import sqlalchemy as sa
 from sqlalchemy.engine import Engine
-from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
 from backend.app.coleta.application.capturas import FalhaPersistencia
 from backend.app.coleta.domain.captura import Captura, Localizacao
@@ -36,7 +36,7 @@ class CapturasSQL:
     def __init__(self, engine: Engine):
         self.engine = engine
 
-    def reservar(self, captura: Captura) -> None:
+    def reservar(self, captura: Captura) -> bool:
         try:
             with self.engine.begin() as conexao:
                 conexao.execute(
@@ -52,8 +52,13 @@ class CapturasSQL:
                         tipo_imagem=captura.tipo_imagem,
                     )
                 )
+        except IntegrityError as erro:
+            if self.obter(captura.id, incluir_reserva=True) is not None:
+                return False
+            raise FalhaPersistencia from erro
         except SQLAlchemyError as erro:
             raise FalhaPersistencia from erro
+        return True
 
     def disponibilizar(self, captura_id: UUID) -> None:
         try:
@@ -61,22 +66,24 @@ class CapturasSQL:
                 resultado = conexao.execute(
                     capturas.update()
                     .where(capturas.c.id == captura_id)
-                    .values(disponivel_em=datetime.now(UTC))
+                    .values(
+                        disponivel_em=sa.func.coalesce(
+                            capturas.c.disponivel_em, datetime.now(UTC)
+                        )
+                    )
                 )
                 if resultado.rowcount != 1:
                     raise FalhaPersistencia
         except SQLAlchemyError as erro:
             raise FalhaPersistencia from erro
 
-    def obter(self, captura_id: UUID) -> Captura | None:
+    def obter(self, captura_id: UUID, *, incluir_reserva: bool = False) -> Captura | None:
+        consulta = capturas.select().where(capturas.c.id == captura_id)
+        if not incluir_reserva:
+            consulta = consulta.where(capturas.c.disponivel_em.is_not(None))
         try:
             with self.engine.connect() as conexao:
-                linha = conexao.execute(
-                    capturas.select().where(
-                        capturas.c.id == captura_id,
-                        capturas.c.disponivel_em.is_not(None),
-                    )
-                ).one_or_none()
+                linha = conexao.execute(consulta).one_or_none()
         except SQLAlchemyError as erro:
             raise FalhaPersistencia from erro
         if linha is None:

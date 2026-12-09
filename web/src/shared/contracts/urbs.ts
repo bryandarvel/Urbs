@@ -19,6 +19,7 @@ export type Sessao = {
 };
 
 export type UploadCaptura = {
+  chaveEnvio?: string;
   imagem: Blob;
   latitude: number;
   longitude: number;
@@ -69,7 +70,7 @@ export type ErroApi =
   | { tipo: "sessao_expirada" }
   | { tipo: "acesso_negado" }
   | { tipo: "credenciais" }
-  | { tipo: "falha_envio"; mensagem: string }
+  | { tipo: "falha_envio"; mensagem: string; confirmacaoIncerta?: boolean }
   | { tipo: "indisponivel"; mensagem: string };
 
 export function ehErroApi(valor: unknown): valor is ErroApi {

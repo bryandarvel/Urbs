@@ -1,146 +1,213 @@
-import { useEffect, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
+import gsap from "gsap";
+import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { UrbsLogo } from "../../shared/ui/UrbsLogo";
+import { DadosPitch, PainelPitch } from "./MapaPitch";
+import { fotoDemonstracao, ocorrencias, pitch, type Filtro } from "./pitch";
+import "./pitch.css";
+
+gsap.registerPlugin(ScrollTrigger);
+
+const [principal] = ocorrencias;
+const [abertura, transicao, consulta] = pitch.etapas;
+const animacaoDesktop = "(min-width: 821px) and (min-height: 641px) and (prefers-reduced-motion: no-preference)";
+
+function FotoPitch() {
+  const [falhou, setFalhou] = useState(false);
+  return falhou
+    ? <span className="pitch-foto-vazia">{pitch.coleta.fotoIndisponivel}</span>
+    : <img src={fotoDemonstracao.url} alt={pitch.coleta.fotoAlt} width="400" height="300" referrerPolicy="no-referrer" onError={() => setFalhou(true)} />;
+}
+
+function TelefonePitch() {
+  return (
+    <article className="pitch-telefone" aria-label={pitch.coleta.titulo}>
+      <header><span><UrbsLogo />{pitch.marca}</span><small>{pitch.simulacao}</small></header>
+      <h2>{pitch.coleta.titulo}</h2>
+      <div className="pitch-visor">
+        <FotoPitch />
+        <i /><i /><i /><i />
+      </div>
+      <div className="pitch-captura-rodape">
+        <strong className="pitch-captura-id">{principal.id}</strong>
+        <span>{pitch.coleta.enviada}</span>
+      </div>
+    </article>
+  );
+}
+
+function AnalisePitch() {
+  return (
+    <article className="pitch-amostra pitch-detalhe" aria-label={pitch.painel.analise}>
+      <div className="pitch-visor"><FotoPitch /></div>
+      <div className="pitch-captura-rodape">
+        <strong className="pitch-captura-id">{principal.id}</strong>
+        <small>{pitch.simulacao}</small>
+      </div>
+      <DadosPitch captura={principal} />
+    </article>
+  );
+}
 
 export function LandingPage() {
-  const [rolada, setRolada] = useState(false);
-  const [menuAberto, setMenuAberto] = useState(false);
+  const trilha = useRef<HTMLDivElement>(null);
+  const progresso = useRef<HTMLSpanElement>(null);
+  const menu = useRef<HTMLDetailsElement>(null);
+  const [etapa, setEtapa] = useState(0);
+  const [filtro, setFiltro] = useState<Filtro>("todas");
+  const [captura, setCaptura] = useState(principal);
 
-  useEffect(() => {
-    const atualizarBarra = () => setRolada(window.scrollY > 24);
-    atualizarBarra();
-    window.addEventListener("scroll", atualizarBarra, { passive: true });
-    return () => window.removeEventListener("scroll", atualizarBarra);
+  useLayoutEffect(() => {
+    const trilhaAtual = trilha.current;
+    const barra = progresso.current;
+    const pagina = barra?.closest(".pitch-page");
+    if (!barra || !trilhaAtual || !pagina) return;
+
+    const atualizarBarra = () => {
+      const altura = document.documentElement.scrollHeight - window.innerHeight;
+      const progress = altura > 0 ? gsap.utils.clamp(0, 1, window.scrollY / altura) : 0;
+      barra.style.transform = `scaleX(${progress})`;
+    };
+    const leitura = ScrollTrigger.create({
+      start: 0,
+      end: "max",
+      onUpdate: atualizarBarra,
+      onRefresh: atualizarBarra,
+    });
+    const tamanho = new ResizeObserver(atualizarBarra);
+    tamanho.observe(pagina);
+    window.addEventListener("resize", atualizarBarra);
+    const movimento = gsap.matchMedia();
+    movimento.add(animacaoDesktop, () => {
+      const transicaoAtual = trilhaAtual.querySelector(`#${transicao.id}`);
+      const destino = trilhaAtual.querySelector(`#${consulta.id}`);
+      if (!transicaoAtual || !destino) return;
+      const margem = parseFloat(getComputedStyle(transicaoAtual).scrollMarginTop) + 16;
+      const atualizar = () => {
+        const proxima = destino.getBoundingClientRect().top <= margem ? 2
+          : transicaoAtual.getBoundingClientRect().top <= margem ? 1 : 0;
+        setEtapa((atual) => atual === proxima ? atual : proxima);
+      };
+      ScrollTrigger.create({
+        trigger: trilhaAtual,
+        start: "top top",
+        end: "bottom top",
+        onUpdate: atualizar,
+        onRefresh: atualizar,
+      });
+      atualizar();
+    });
+
+    return () => {
+      movimento.revert();
+      leitura.kill();
+      tamanho.disconnect();
+      window.removeEventListener("resize", atualizarBarra);
+    };
   }, []);
 
-  function fecharMenu() {
-    setMenuAberto(false);
+  function mudarFiltro(proximo: Filtro) {
+    setFiltro(proximo);
+    if (proximo !== "todas" && captura.categoria !== proximo) {
+      setCaptura(ocorrencias.find((ocorrencia) => ocorrencia.categoria === proximo) ?? principal);
+    }
   }
 
-  const classesNav = [
-    "landing-nav",
-    rolada ? "landing-nav--rolada" : "",
-    menuAberto ? "landing-nav--menu-aberto" : "",
-  ].filter(Boolean).join(" ");
+  function selecionar(id: string) {
+    const selecionada = ocorrencias.find((ocorrencia) => ocorrencia.id === id);
+    if (selecionada) setCaptura(selecionada);
+  }
+
+  const painel = { filtro, captura, mudarFiltro, selecionar };
 
   return (
-    <div className="landing-page">
-      <a className="landing-skip" href="#conteudo">Pular para o conteúdo</a>
-
-      <header className={classesNav}>
-        <div className="landing-nav__inner">
-          <Link className="landing-brand" to="/" onClick={fecharMenu} aria-label="Urbs, página inicial">
-            <UrbsLogo className="landing-brand__logo" />
-            <span className="landing-brand__text">
-              <strong>URBS</strong>
-              <small>cidade em movimento</small>
-            </span>
+    <div className="pitch-page">
+      <a className="landing-skip" href="#conteudo">{pitch.pular}</a>
+      <header className="pitch-cabecalho">
+        <div className="pitch-nav pitch-largura">
+          <Link className="pitch-marca" to="/" aria-label="Urbs, página inicial">
+            <UrbsLogo className="pitch-marca__logo" /><strong>{pitch.marca}</strong>
           </Link>
-
-          <button
-            className="landing-menu-button"
-            type="button"
-            aria-label={menuAberto ? "Fechar menu" : "Abrir menu"}
-            aria-expanded={menuAberto}
-            aria-controls="landing-menu"
-            onClick={() => setMenuAberto((aberto) => !aberto)}
-          >
-            <span />
-            <span />
-            <span />
-          </button>
-
-          <nav id="landing-menu" className={`landing-links${menuAberto ? " landing-links--abertos" : ""}`} aria-label="Navegação da página inicial">
-            <a href="#inicio" onClick={fecharMenu}>Início</a>
-            <a href="#como-funciona" onClick={fecharMenu}>Como funciona</a>
-            <a href="#projeto" onClick={fecharMenu}>O projeto</a>
-            <Link className="landing-nav__cta" to="/login" onClick={fecharMenu}>
-              Entrar na plataforma <span aria-hidden="true">↗</span>
-            </Link>
+          <nav aria-label="Principal">
+            <details className="pitch-explorar" ref={menu}
+              onKeyDown={(evento) => {
+                if (evento.key === "Escape" && menu.current?.open) {
+                  menu.current.open = false;
+                  menu.current.querySelector("summary")?.focus();
+                }
+              }}
+              onBlur={(evento) => {
+                if (!evento.currentTarget.contains(evento.relatedTarget)) evento.currentTarget.open = false;
+              }}
+            >
+              <summary>{pitch.menu}</summary>
+              <div>
+                {pitch.etapas.map(({ id, destino }) => (
+                  <a key={id} href={`#${id}`} onClick={() => { if (menu.current) menu.current.open = false; }}>{destino}</a>
+                ))}
+              </div>
+            </details>
+            <Link className="pitch-acesso" to="/login">{pitch.acesso}</Link>
           </nav>
         </div>
+        <div className="pitch-progresso" aria-hidden="true"><span ref={progresso} /></div>
       </header>
 
-      <main id="conteudo">
-        <section className="landing-hero" id="inicio" aria-labelledby="landing-titulo">
-          <div className="landing-hero__grade" aria-hidden="true" />
-          <div className="landing-hero__luz" aria-hidden="true" />
-          <UrbsLogo className="landing-hero__marca" />
-
-          <div className="landing-hero__content">
-            <p className="landing-kicker"><span /> Tecnologia cívica para cidades melhores</p>
-            <h1 id="landing-titulo">A cidade muda quando a gente <em>olha de perto.</em></h1>
-            <p className="landing-hero__lead">
-              Registre problemas urbanos com foto e localização. O Urbs organiza cada relato para que a cidade possa acompanhar o que acontece nas ruas.
-            </p>
-            <div className="landing-hero__actions">
-              <Link className="landing-button landing-button--primary" to="/login">
-                Acessar o Urbs <span aria-hidden="true">→</span>
-              </Link>
-              <a className="landing-button landing-button--quiet" href="#como-funciona">
-                Conheça o projeto <span aria-hidden="true">↓</span>
-              </a>
+      <main id="conteudo" tabIndex={-1}>
+        <div ref={trilha} className="pitch-trilha pitch-largura">
+          <div className="pitch-palco" data-etapa={etapa}>
+            <div className="pitch-chamada pitch-chamada--abertura" aria-hidden={etapa !== 0}>
+              <h1>{abertura.titulo}</h1>
+              <p>{abertura.texto}</p>
+              <a className="pitch-atalho" href={`#${transicao.id}`}>{pitch.chamada} <span aria-hidden="true">↓</span></a>
             </div>
-            <div className="landing-hero__notes" aria-label="Recursos do Urbs">
-              <span>Relatos geolocalizados</span>
-              <span>Análise assistida por IA</span>
-              <span>Consulta transparente</span>
+            <div className="pitch-chamada pitch-chamada--transicao" aria-hidden={etapa !== 1}>
+              <h2>{transicao.titulo}</h2>
+              <p>{transicao.texto}</p>
             </div>
+            <div className="pitch-cena pitch-painel-pos" inert={etapa !== 2} aria-hidden={etapa !== 2}>
+              <div className="pitch-mapa-cabecalho"><h2>{consulta.titulo}</h2><p>{consulta.texto}</p></div>
+              <PainelPitch {...painel} />
+            </div>
+            <div className="pitch-cena pitch-telefone-pos" aria-hidden={etapa !== 0}><TelefonePitch /></div>
+            <div className="pitch-cena pitch-amostra-pos" aria-hidden={etapa !== 1}><AnalisePitch /></div>
+            <nav className="pitch-etapas" aria-label="Etapas da demonstração">
+              {pitch.etapas.map(({ id, nome }, indice) => (
+                <a key={id} href={`#${id}`} aria-current={etapa === indice ? "step" : undefined}>
+                  <span aria-hidden="true">0{indice + 1}</span>{nome}
+                </a>
+              ))}
+            </nav>
           </div>
 
-          <a className="landing-scroll-cue" href="#como-funciona" aria-label="Role para conhecer como funciona">
-            <span /> role para explorar
-          </a>
-        </section>
-
-        <section className="landing-how" id="como-funciona" aria-labelledby="como-funciona-titulo">
-          <div className="landing-section-heading">
-            <p className="landing-eyebrow">Do olhar à informação</p>
-            <h2 id="como-funciona-titulo">Um registro simples.<br /><em>Um retrato melhor da cidade.</em></h2>
-            <p>Quem vive a cidade conhece seus detalhes. O Urbs transforma esse olhar em registros que podem ser acompanhados.</p>
+          <div className="pitch-passos">
+            <section className="pitch-passo" id={abertura.id} aria-label={abertura.destino} tabIndex={-1}>
+              <div className="pitch-passo__conteudo">
+                <h1>{abertura.titulo}</h1><p>{abertura.texto}</p><TelefonePitch />
+              </div>
+            </section>
+            <section className="pitch-passo" id={transicao.id} aria-label={transicao.destino} tabIndex={-1}>
+              <div className="pitch-passo__conteudo">
+                <h2>{transicao.titulo}</h2><p>{transicao.texto}</p>
+                <AnalisePitch />
+              </div>
+            </section>
+            <section className="pitch-passo" id={consulta.id} aria-label={consulta.destino} tabIndex={-1}>
+              <div className="pitch-passo__conteudo">
+                <h2>{consulta.titulo}</h2><p>{consulta.texto}</p><PainelPitch {...painel} />
+              </div>
+            </section>
           </div>
+        </div>
 
-          <div className="landing-steps">
-            <article className="landing-step">
-              <span className="landing-step__number">01</span>
-              <span className="landing-step__icon" aria-hidden="true">◎</span>
-              <h3>Encontre um ponto</h3>
-              <p>Abra a coleta no celular e permita o acesso à câmera e à localização.</p>
-            </article>
-            <article className="landing-step">
-              <span className="landing-step__number">02</span>
-              <span className="landing-step__icon" aria-hidden="true">⌖</span>
-              <h3>Registre o que viu</h3>
-              <p>Confira a foto e envie o registro com as coordenadas e o horário.</p>
-            </article>
-            <article className="landing-step">
-              <span className="landing-step__number">03</span>
-              <span className="landing-step__icon" aria-hidden="true">↗</span>
-              <h3>Acompanhe os dados</h3>
-              <p>Consulte o resultado da análise e explore os pontos no mapa.</p>
-            </article>
-          </div>
-        </section>
-
-        <section className="landing-project" id="projeto" aria-labelledby="projeto-titulo">
-          <div className="landing-project__mark" aria-hidden="true"><UrbsLogo /></div>
-          <div className="landing-project__content">
-            <p className="landing-eyebrow">Feito para olhar junto</p>
-            <h2 id="projeto-titulo">Mais contexto para cuidar do espaço urbano.</h2>
-            <p>O Urbs aproxima relatos de quem circula pela cidade de uma visão organizada dos problemas registrados. Cada captura mantém sua localização, sua imagem e o resultado da análise.</p>
-            <Link className="landing-project__link" to="/login">Entre e conheça a plataforma <span aria-hidden="true">→</span></Link>
-          </div>
+        <section className="pitch-final pitch-largura" aria-labelledby="pitch-final-titulo">
+          <h2 id="pitch-final-titulo">{pitch.encerramento}</h2>
+          <p>{pitch.convite}</p>
+          <Link className="pitch-acesso" to="/login">{pitch.acesso}</Link>
+          <a className="pitch-fonte" href={fotoDemonstracao.fonte}>{pitch.coleta.fonte}</a>
         </section>
       </main>
-
-      <footer className="landing-footer">
-        <Link className="landing-brand landing-brand--footer" to="/" aria-label="Urbs, página inicial">
-          <UrbsLogo className="landing-brand__logo" />
-          <span className="landing-brand__text"><strong>URBS</strong><small>cidade em movimento</small></span>
-        </Link>
-        <p>Uma cidade melhor começa com atenção ao lugar onde a gente vive.</p>
-        <Link to="/login">Acessar plataforma</Link>
-      </footer>
     </div>
   );
 }

@@ -1,0 +1,456 @@
+.moldura:has(.levantamento),
+.moldura:has(.levantamento) > .topo {
+  background: var(--fundo);
+}
+
+.levantamento {
+  --altura-mapa: clamp(25rem, 58svh, 41rem);
+  margin: .35rem auto 2rem;
+}
+
+.levantamento-cabecalho,
+.levantamento-registros > header,
+.levantamento-detalhe > header,
+.levantamento-serie > header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: .5rem;
+}
+
+.levantamento-cabecalho h1 {
+  margin: 0;
+  font-size: clamp(2.15rem, 4vw, 3.25rem);
+  font-weight: 710;
+  letter-spacing: -.06em;
+  line-height: 1.06;
+}
+
+.levantamento-cabecalho > span {
+  color: var(--urbs-brand-sky);
+  font-size: .85rem;
+}
+
+.levantamento-filtros,
+.levantamento-periodo,
+.levantamento-categorias,
+.levantamento-comandos {
+  display: flex;
+  align-items: end;
+  flex-wrap: wrap;
+  gap: .5rem;
+}
+
+.levantamento-filtros {
+  gap: .65rem 1.2rem;
+  margin: .85rem 0;
+}
+
+.levantamento-filtros fieldset {
+  padding: 0;
+  border: 0;
+  min-width: 0;
+  margin: 0;
+}
+
+.levantamento-filtros legend {
+  color: var(--tinta-suave);
+  font-size: .82rem;
+  padding: 0 0 .32rem;
+}
+
+.levantamento-periodo label,
+.levantamento-categorias button {
+  display: inline-flex;
+  align-items: center;
+  gap: .45rem;
+  min-height: 44px;
+  border: 1px solid var(--linha);
+  border-radius: 7px;
+  padding-inline: .65rem;
+  color: var(--tinta);
+  background: var(--superficie);
+  font-size: .86rem;
+}
+
+.levantamento-periodo label {
+  color: var(--tinta-suave);
+  margin: 0;
+}
+
+.levantamento-periodo input {
+  max-width: 8.4rem;
+  min-height: 36px;
+  color: var(--tinta);
+  padding: 0 .1rem;
+  border: 0;
+  background: transparent;
+  color-scheme: dark;
+}
+
+.levantamento-categorias button { cursor: pointer; }
+.levantamento-categorias button:hover { border-color: var(--urbs-primary-300); }
+.levantamento-categorias button[aria-pressed="true"] { background: var(--acao); border-color: var(--acao); color: var(--acao-tinta); }
+.levantamento-categorias button[aria-pressed="true"] .levantamento-simbolo { border-color: #fff; }
+
+.levantamento-comandos { margin-left: auto; }
+.levantamento-comandos button { font-size: .85rem; }
+.levantamento .estado { margin-bottom: .75rem; }
+
+.levantamento-totais {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: .65rem;
+  margin: 0;
+}
+
+.levantamento-totais-nota {
+  margin: .3rem 0 .75rem;
+  color: var(--tinta-suave);
+  font-size: .78rem;
+}
+
+.levantamento-totais > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: .5rem;
+  min-height: 3.45rem;
+  padding: .4rem .85rem;
+  border: 1px solid var(--linha);
+  border-radius: 8px;
+  background: var(--superficie);
+}
+
+.levantamento-totais dt {
+  display: flex;
+  align-items: center;
+  gap: .55rem;
+  line-height: 1.15;
+  font-size: .93rem;
+  font-weight: 620;
+}
+
+.levantamento-totais dd {
+  margin: 0;
+  font-size: clamp(1.5rem, 2.7vw, 2.2rem);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -.04em;
+  font-weight: 710;
+}
+
+.levantamento-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(19rem, 27vw, 25rem);
+  gap: .8rem;
+  align-items: start;
+}
+
+.levantamento-mapa,
+.levantamento-registros,
+.levantamento-detalhe,
+.levantamento-serie {
+  min-width: 0;
+  border: 1px solid var(--linha);
+  border-radius: 9px;
+  background: var(--superficie);
+}
+
+.levantamento-mapa {
+  position: relative;
+  isolation: isolate;
+  overflow: clip;
+}
+
+.levantamento-mapa-barra {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: .45rem;
+  min-height: 3.5rem;
+  padding: .45rem .75rem;
+  border-bottom: 1px solid var(--linha);
+}
+
+.levantamento-mapa-barra h2 { margin: 0; font-size: 1rem; }
+.levantamento-mapa-barra p { margin: .12rem 0 0; color: var(--tinta-suave); font-size: .77rem; }
+.levantamento-mapa-acoes { display: flex; flex-wrap: wrap; gap: .35rem; }
+.levantamento-mapa-acoes button { font-size: .78rem; padding-inline: .55rem; }
+.levantamento-mapa-corpo { position: relative; }
+
+.levantamento-mapa .leaflet-container {
+  height: var(--altura-mapa);
+  background: #191a21;
+}
+
+.levantamento-mapa .leaflet-tile-pane {
+  filter: invert(.89) hue-rotate(178deg) saturate(.64) brightness(1.04) contrast(1.03);
+}
+
+.levantamento-mapa .leaflet-bar a,
+.levantamento-mapa .leaflet-control-scale-line,
+.levantamento-mapa .leaflet-control-attribution,
+.levantamento-mapa .leaflet-tooltip {
+  background: var(--superficie);
+  border-color: var(--linha);
+  color: var(--tinta);
+}
+
+.levantamento-mapa .leaflet-tooltip::before { display: none; }
+.levantamento-mapa .leaflet-control-attribution a { color: var(--urbs-brand-sky); }
+.levantamento-mapa .leaflet-bar a.leaflet-disabled { color: var(--tinta-suave); opacity: .65; }
+.levantamento-mapa .leaflet-bar a:hover { background: var(--urbs-panel); }
+.levantamento-mapa .leaflet-control a:focus-visible { outline: 2px solid var(--foco); outline-offset: 1px; }
+
+.levantamento-pino {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+}
+
+.levantamento-pino[aria-pressed="true"] {
+  background: rgb(44 69 255 / 40%);
+  box-shadow: inset 0 0 0 1px #bbc6ff;
+}
+
+.levantamento-pino-marca { display: none; }
+.levantamento-pino[aria-pressed="true"] .levantamento-pino-marca {
+  display: grid;
+  place-items: center;
+  position: absolute;
+  inset: -4px -4px auto auto;
+  width: 1.14rem;
+  height: 1.14rem;
+  border: 1px solid var(--acao-tinta);
+  border-radius: 50%;
+  background: var(--fundo);
+  color: var(--acao-tinta);
+  font-size: .8rem;
+  font-weight: 750;
+  pointer-events: none;
+}
+
+.levantamento-pino:focus-visible {
+  outline: 2px solid var(--foco);
+  outline-offset: 1px;
+}
+
+.levantamento-simbolo {
+  --simbolo-tamanho: .8rem;
+  width: var(--simbolo-tamanho);
+  height: var(--simbolo-tamanho);
+  display: inline-block;
+  position: relative;
+  flex: none;
+  border: 1.5px solid #cbd3ff;
+  background: var(--acao);
+  border-radius: 50%;
+}
+
+.levantamento-pino .levantamento-simbolo { --simbolo-tamanho: .96rem; }
+.levantamento-simbolo--total { border-radius: 3px; background: var(--urbs-brand-sky); }
+.levantamento-simbolo--descarte {
+  border-radius: 1px;
+  background: var(--urbs-primary-300);
+  transform: rotate(45deg) scale(.84);
+}
+
+.levantamento-simbolo--ambos {
+  width: calc(var(--simbolo-tamanho) + .25rem);
+  border-radius: 999px;
+  padding-right: .25rem;
+}
+.levantamento-simbolo--ambos::after {
+  content: "";
+  position: absolute;
+  width: 66%;
+  height: 82%;
+  top: 9%;
+  right: -.22rem;
+  background: var(--urbs-primary-300);
+  border: 1px solid #edf0ff;
+  border-radius: 1px;
+  transform: rotate(45deg);
+}
+
+.levantamento-legenda {
+  position: absolute;
+  z-index: 550;
+  right: .65rem;
+  top: .65rem;
+  display: grid;
+  gap: .4rem;
+  padding: .6rem .78rem;
+  border: 1px solid var(--linha);
+  border-radius: 7px;
+  background: var(--superficie);
+  color: var(--tinta);
+  font-size: .78rem;
+}
+
+.levantamento-legenda > span { display: flex; align-items: center; gap: .55rem; }
+.levantamento-mapa-aviso { margin: 0; border-top: 1px solid var(--linha); padding: .5rem .75rem; color: var(--aviso); font-size: .84rem; }
+
+.levantamento-lateral { display: grid; gap: .7rem; min-width: 0; }
+.levantamento-registros,
+.levantamento-detalhe { padding: .7rem .75rem; }
+.levantamento-registros h2,
+.levantamento-detalhe h2,
+.levantamento-serie h2 {
+  margin: 0;
+  font-size: 1.16rem;
+  letter-spacing: -.025em;
+}
+
+.levantamento-registros > header span,
+.levantamento-serie > header span { color: var(--tinta-suave); font-size: .8rem; }
+.levantamento-vazio { margin: .6rem 0 .1rem; color: var(--tinta-suave); font-size: .88rem; }
+
+.levantamento-lista {
+  list-style: none;
+  margin: .5rem -.25rem 0;
+  padding: .2rem .25rem;
+  max-height: min(calc(var(--altura-mapa) - 4rem), 23rem);
+  overflow: auto;
+  scrollbar-color: var(--linha) transparent;
+}
+
+.levantamento-lateral:has(.levantamento-detalhe) .levantamento-lista { max-height: 12.5rem; }
+.levantamento-lista li + li { border-top: 1px solid var(--linha); }
+
+.levantamento-lista button {
+  display: grid;
+  grid-template-columns: 1.15rem 1fr auto;
+  gap: .55rem;
+  align-items: center;
+  width: 100%;
+  padding: .5rem .45rem;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--tinta);
+  cursor: pointer;
+  text-align: left;
+}
+
+.levantamento-lista button:hover { background: var(--urbs-panel); }
+.levantamento-lista button[aria-pressed="true"] { background: var(--acao); color: var(--acao-tinta); }
+.levantamento-lista button:focus-visible { outline-offset: -2px; }
+.levantamento-lista button > span:nth-child(2) { display: grid; gap: .1rem; overflow-wrap: anywhere; min-width: 0; }
+.levantamento-lista button > span:nth-child(2) :is(span, time) { font-size: .77rem; color: var(--tinta-suave); }
+.levantamento-lista button[aria-pressed="true"] > span:nth-child(2) :is(span, time) { color: #fff; }
+.levantamento-lista .levantamento-linha-marca { font-size: 1.25rem; }
+
+.levantamento-detalhe .botao-secundario { min-height: 40px; padding-inline: .65rem; }
+.levantamento-detalhe .captura-page--compacta { margin-top: .65rem; }
+.levantamento-detalhe .foto-revisao {
+  display: block;
+  width: 100%;
+  max-height: 9rem;
+  object-fit: contain;
+  background: var(--fundo);
+  border-radius: 5px;
+}
+
+.levantamento-dados {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: .55rem;
+  margin: .75rem 0;
+  font-size: .85rem;
+}
+.levantamento-dados > div { min-width: 0; }
+.levantamento-dados dt { color: var(--tinta-suave); font-size: .75rem; }
+.levantamento-dados dd { margin: .15rem 0 0; overflow-wrap: anywhere; }
+.levantamento-resultado { border-top: 1px solid var(--linha); padding-top: .55rem; }
+.levantamento-resultado h3 { margin: 0; font-size: .95rem; }
+.levantamento-resultado span { font-size: .78rem; color: var(--urbs-brand-sky); }
+.levantamento-resultado p,
+.levantamento-resultado ul { font-size: .84rem; margin: .35rem 0; }
+.levantamento-resultado ul { padding-left: 1rem; }
+.levantamento-link { display: inline-block; margin-top: .55rem; color: var(--urbs-brand-sky); font-size: .85rem; }
+
+.levantamento-serie { margin-top: .85rem; padding: .75rem .85rem; }
+.levantamento-serie__grafico {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  grid-template-rows: repeat(2, 2.25rem) auto;
+  gap: 0 .5rem;
+  margin-top: .7rem;
+  color: var(--tinta-suave);
+  font-size: .75rem;
+}
+.levantamento-serie__grafico svg { width: 100%; height: 100%; grid-column: 2; grid-row: 1 / 3; }
+.levantamento-serie__grafico > span:nth-of-type(2) { align-self: end; }
+.levantamento-serie__datas { grid-column: 2; display: flex; justify-content: space-between; margin-top: .15rem; }
+.levantamento-serie__datas:has(> :only-child) { justify-content: center; }
+.levantamento-serie details { font-size: .82rem; margin-top: .45rem; }
+.levantamento-serie summary { color: var(--urbs-brand-sky); cursor: pointer; }
+.levantamento-serie table { border-collapse: collapse; text-align: start; }
+.levantamento-serie th,
+.levantamento-serie td { border-bottom: 1px solid var(--linha); padding: .3rem .75rem; text-align: start; }
+
+.levantamento-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+@media (min-width: 921px) {
+  .moldura:has(.levantamento) > .conteudo { padding-top: clamp(.85rem, 2vh, 1.5rem); }
+  .levantamento { --altura-mapa: clamp(22rem, calc(100svh - 23rem), 41rem); }
+  .levantamento-cabecalho h1 { font-size: clamp(2.1rem, 3.5vw, 2.7rem); }
+  .levantamento-totais {
+    gap: 0;
+    border: 1px solid var(--linha);
+    border-radius: 8px;
+    background: var(--superficie);
+  }
+  .levantamento-totais > div { min-height: 2.85rem; border: 0; border-radius: 0; background: transparent; }
+  .levantamento-totais > div + div { border-left: 1px solid var(--linha); }
+  .levantamento-totais dd { font-size: clamp(1.5rem, 2.45vw, 2rem); }
+  .levantamento-layout { align-items: stretch; }
+  .levantamento-lateral {
+    grid-template-rows: minmax(0, 1fr);
+    min-height: 0;
+    height: calc(var(--altura-mapa) + 3.5rem);
+  }
+  .levantamento-lateral:has(.levantamento-detalhe) {
+    grid-template-rows: minmax(9.5rem, 31%) minmax(0, 1fr);
+  }
+  .levantamento-registros,
+  .levantamento-detalhe { display: flex; flex-direction: column; min-height: 0; }
+  .levantamento-lateral .levantamento-lista { max-height: none; }
+  .levantamento-lateral:has(.levantamento-detalhe) .levantamento-lista button {
+    min-height: 44px;
+    padding-block: .32rem;
+  }
+  .levantamento-lateral:has(.levantamento-detalhe) .levantamento-lista time { display: none; }
+  .levantamento-detalhe-corpo { min-height: 0; overflow: auto; scrollbar-color: var(--linha) transparent; }
+  .levantamento-detalhe-corpo:focus-visible { outline-offset: -2px; }
+  .levantamento-detalhe .foto-revisao { max-height: 6.5rem; }
+}
+
+@media (max-width: 920px) {
+  .levantamento { --altura-mapa: clamp(19rem, 51svh, 35rem); }
+  .levantamento-layout { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 620px) {
+  .levantamento-comandos { margin-left: 0; }
+  .levantamento-totais { grid-template-columns: 1fr; gap: .4rem; }
+  .levantamento-totais > div { min-height: 2.65rem; }
+  .levantamento-legenda {
+    position: relative;
+    top: auto;
+    right: auto;
+    display: flex;
+    flex-wrap: wrap;
+    border: 0;
+    border-top: 1px solid var(--linha);
+    border-radius: 0;
+  }
+}
