@@ -143,15 +143,19 @@ export const apiSimulada = {
     if (!dados.imagem.size) {
       throw { tipo: "falha_envio", mensagem: "A foto chegou vazia." } satisfies ErroApi;
     }
-    const capturaId = `cap-${sequencia++}`;
+    const coletorId = usuarioAtual ?? "demo-coletor";
+    const capturaId = dados.chaveEnvio ? `${coletorId}-${dados.chaveEnvio}` : `cap-${sequencia++}`;
     const imagemUrl = await blobParaDataUrl(dados.imagem);
+    if (registros.some((item) => item.capturaId === capturaId)) {
+      return { capturaId, estadoCaptura: "salva", simulado: true };
+    }
     const recebidoEm = new Date().toISOString();
     registros.unshift({
       ...registro(capturaId, "pendente", null, null, dados.latitude, dados.longitude, imagemUrl),
       precisaoMetros: dados.precisaoMetros,
       capturadoEm: dados.capturadoEm,
       recebidoEm,
-      coletorId: usuarioAtual ?? "demo-coletor",
+      coletorId,
     });
     return { capturaId, estadoCaptura: "salva", simulado: true };
   },

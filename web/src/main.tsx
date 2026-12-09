@@ -2,6 +2,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
 import "./shared/ui/estilos.css";
+import "./shared/ui/fluxos.css";
 
 const raiz = document.getElementById("root");
 if (!raiz) throw new Error("Elemento raiz ausente.");

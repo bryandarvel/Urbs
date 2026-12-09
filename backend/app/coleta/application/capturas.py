@@ -2,7 +2,7 @@ import logging
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Protocol
-from uuid import UUID, uuid4
+from uuid import UUID, uuid4, uuid5
 
 from backend.app.coleta.domain.captura import Captura, Localizacao, horario_utc
 
@@ -10,9 +10,9 @@ logger = logging.getLogger(__name__)
 
 
 class RepositorioCapturas(Protocol):
-    def reservar(self, captura: Captura) -> None: ...
+    def reservar(self, captura: Captura) -> bool: ...
     def disponibilizar(self, captura_id: UUID) -> None: ...
-    def obter(self, captura_id: UUID) -> Captura | None: ...
+    def obter(self, captura_id: UUID, *, incluir_reserva: bool = False) -> Captura | None: ...
 
 
 class ArmazenamentoFotos(Protocol):
@@ -35,6 +35,10 @@ class FalhaArmazenamento(Exception):
     """O serviço de imagens não confirmou a operação."""
 
 
+class ConflitoDeCaptura(Exception):
+    """A chave de envio já identifica outros dados."""
+
+
 class ServicoCapturas:
     def __init__(
         self, repositorio: RepositorioCapturas, armazenamento: ArmazenamentoFotos
@@ -48,8 +52,9 @@ class ServicoCapturas:
         localizacao: Localizacao,
         capturada_em: datetime,
         foto: Foto,
+        chave_envio: UUID | None = None,
     ) -> Captura:
-        captura_id = uuid4()
+        captura_id = uuid5(coletor_id, str(chave_envio)) if chave_envio else uuid4()
         captura = Captura(
             captura_id,
             coletor_id,
@@ -60,9 +65,32 @@ class ServicoCapturas:
             foto.tipo,
         )
         # A reserva vincula a chave à captura inclusive se a confirmação externa falhar.
-        self.repositorio.reservar(captura)
+        reservada = self.repositorio.reservar(captura)
+        if not reservada:
+            existente = self.repositorio.obter(captura.id, incluir_reserva=True)
+            if existente is None:
+                raise FalhaPersistencia
+            if (
+                existente.coletor_id != coletor_id
+                or existente.localizacao != captura.localizacao
+                or existente.capturada_em != captura.capturada_em
+                or existente.chave_imagem != captura.chave_imagem
+            ):
+                raise ConflitoDeCaptura
+            captura = existente
         try:
-            self.armazenamento.gravar(captura.chave_imagem, foto.conteudo, foto.tipo)
+            try:
+                self.armazenamento.gravar(captura.chave_imagem, foto.conteudo, foto.tipo)
+            except FalhaArmazenamento as falha:
+                if chave_envio is None:
+                    raise
+                # O Storage pode ter gravado o objeto antes de perder a resposta.
+                try:
+                    armazenada = self.armazenamento.ler(captura.chave_imagem)
+                except FalhaArmazenamento:
+                    raise falha from None
+                if armazenada != foto.conteudo:
+                    raise ConflitoDeCaptura from None
             self.repositorio.disponibilizar(captura.id)
         except (FalhaArmazenamento, FalhaPersistencia):
             logger.warning("Persistência da captura %s não confirmada.", captura.id)

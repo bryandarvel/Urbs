@@ -5,7 +5,8 @@ import { useSessao } from "../../shared/auth/sessao";
 import { dadosSimulados } from "../../shared/api/client";
 import { AvisoSimulado, Estado } from "../../shared/ui/Estado";
 import { UrbsLogo } from "../../shared/ui/UrbsLogo";
-import { SignInPage, signInHeroImage } from "../../components/ui/sign-in-page";
+import { SignInPage } from "../../components/ui/sign-in-page";
+import { GloboUrbs } from "../../components/GloboUrbs";
 
 export function LoginPage() {
   const { entrar, aviso, limparAviso } = useSessao();
@@ -43,7 +44,7 @@ export function LoginPage() {
         title="Entrar no Urbs"
         description="Registre ocorrências ou consulte o mapa da cidade."
         theme="dark"
-        heroImageSrc={signInHeroImage}
+        heroContent={<GloboUrbs />}
         onSignIn={aoEnviar}
         onGoogleSignIn={() => setGoogleSelecionado(true)}
         submitting={enviando}

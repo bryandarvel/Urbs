@@ -62,12 +62,13 @@ function erroHttp(status: number, corpo: unknown, falhaEnvio: boolean): ErroApi 
   if (status === 401) return { tipo: "sessao_expirada" };
   if (status === 403) return { tipo: "acesso_negado" };
   if (status === 413) {
-    return { tipo: "falha_envio", mensagem: "A foto precisa ter até 8 MiB. Refça a captura com uma imagem menor." };
+    return { tipo: "falha_envio", mensagem: "A foto precisa ter até 8 MiB. Refaça a captura com uma imagem menor." };
   }
-  if (falhaEnvio && status === 503) {
+  if (falhaEnvio && status >= 500) {
     return {
       tipo: "falha_envio",
-      mensagem: "A API não confirmou se a captura foi gravada. Mantenha esta foto e confirme com a equipe antes de enviá-la de novo.",
+      confirmacaoIncerta: true,
+      mensagem: "O servidor ainda não confirmou o envio. Tente novamente.",
     };
   }
 
@@ -103,8 +104,9 @@ async function requisicao(
     throw {
       tipo: falhaEnvio ? "falha_envio" : "indisponivel",
       mensagem: falhaEnvio
-        ? "Não recebemos a confirmação do envio. Sua foto continua aqui; confirme se ela foi registrada antes de enviá-la de novo."
+        ? "O envio ficou sem confirmação. Confira a conexão e tente novamente."
         : "Não foi possível concluir agora. Confira a conexão e tente novamente.",
+      ...(falhaEnvio ? { confirmacaoIncerta: true } : {}),
     } satisfies ErroApi;
   }
 
@@ -133,12 +135,16 @@ const apiHttp = {
     corpo.set("longitude", String(dados.longitude));
     corpo.set("precisao_metros", String(dados.precisaoMetros));
     corpo.set("capturada_em", dados.capturadoEm);
+    if (dados.chaveEnvio) corpo.set("chave_envio", dados.chaveEnvio);
     const resposta = await json<{ captura_id: string; estado_captura: string }>(
       "/capturas",
       accessToken,
-      { method: "POST", body: corpo },
+      { method: "POST", body: corpo, signal: AbortSignal.timeout(60_000) },
       true,
     );
+    if (!resposta?.captura_id || resposta.estado_captura !== "salva") {
+      throw { tipo: "falha_envio", mensagem: "O servidor ainda não confirmou o envio. Tente novamente." } satisfies ErroApi;
+    }
     return { capturaId: resposta.captura_id, estadoCaptura: resposta.estado_captura };
   },
 

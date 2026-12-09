@@ -15,7 +15,7 @@ from fastapi import (
 from pydantic import BaseModel
 
 from backend.app.auth import Usuario, UsuarioAtual, coletor
-from backend.app.coleta.application.capturas import ServicoCapturas
+from backend.app.coleta.application.capturas import ConflitoDeCaptura, ServicoCapturas
 from backend.app.coleta.domain.captura import Captura, Localizacao, horario_utc
 from backend.app.coleta.infrastructure.imagens import MAX_FOTO_BYTES, validar_foto
 from backend.app.consultas.resultados import ConsultasSQL
@@ -51,6 +51,7 @@ def criar_captura(
     longitude: Annotated[float, Form()],
     precisao_metros: Annotated[float, Form()],
     capturada_em: Annotated[str, Form()],
+    chave_envio: Annotated[UUID | None, Form()] = None,
 ) -> CapturaCriada:
     if imagem.size is not None and imagem.size > MAX_FOTO_BYTES:
         raise HTTPException(413, "A foto deve ter até 8 MiB.")
@@ -64,7 +65,10 @@ def criar_captura(
     except ValueError as erro:
         raise HTTPException(422, str(erro)) from None
     servico: ServicoCapturas = request.app.state.capturas
-    captura = servico.salvar(usuario.id, localizacao, horario, foto)
+    try:
+        captura = servico.salvar(usuario.id, localizacao, horario, foto, chave_envio)
+    except ConflitoDeCaptura:
+        raise HTTPException(409, "A chave de envio já pertence a outra captura.") from None
     return CapturaCriada(captura_id=captura.id, estado_captura="salva")
 
 

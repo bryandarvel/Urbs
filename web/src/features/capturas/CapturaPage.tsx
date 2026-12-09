@@ -10,6 +10,10 @@ import { AvisoSimulado, Estado } from "../../shared/ui/Estado";
 
 export function CapturaPage() {
   const { capturaId = "" } = useParams();
+  return <CapturaRegistro key={capturaId} capturaId={capturaId} />;
+}
+
+export function CapturaRegistro({ capturaId, compacto = false }: { capturaId: string; compacto?: boolean }) {
   const { accessToken, expirar, perfil } = useSessao();
   const [captura, setCaptura] = useState<CapturaDetalhe | null>(null);
   const [imagemUrl, setImagemUrl] = useState<string | null>(null);
@@ -95,6 +99,44 @@ export function CapturaPage() {
       ? "sucesso"
       : "aviso";
 
+  const foto = <>
+    {erroImagem ? <Estado tipo="erro" titulo={erroImagem} /> : null}
+    {imagemUrl && !imagemFalhou ? (
+      <img className="foto-revisao" src={imagemUrl} alt={`Foto da captura ${capturaId}`} onError={() => setImagemFalhou(true)} />
+    ) : null}
+    {imagemFalhou ? <Estado tipo="erro" titulo="O navegador não conseguiu exibir a foto." /> : null}
+    {!imagemUrl && !erroImagem && !imagemFalhou ? <Estado tipo="carregando" titulo="Carregando a foto autorizada." /> : null}
+  </>;
+
+  if (compacto) {
+    const ambos = captura?.estadoAnalise === "concluida"
+      && captura.buraco === "presente" && captura.descarteIrregular === "presente";
+    return (
+      <div className="captura-page--compacta">
+        {erro && <Estado tipo="erro" titulo={erro} />}
+        {!captura && !erro && <Estado tipo="carregando" titulo="Carregando a captura." />}
+        {captura && <>
+          {foto}
+          <dl className="levantamento-dados">
+            <div><dt>Captura</dt><dd>{captura.capturaId}</dd></div>
+            <div><dt>Data e horário</dt><dd><time dateTime={captura.capturadoEm}>{formatarHorario(captura.capturadoEm)}</time></dd></div>
+            <div><dt>Localização</dt><dd>{captura.latitude.toFixed(5)}, {captura.longitude.toFixed(5)}</dd></div>
+            <div><dt>Precisão estimada</dt><dd>{Math.round(captura.precisaoMetros)} m</dd></div>
+          </dl>
+          <div className="levantamento-resultado">
+            <h3>Resultado automático</h3>
+            {captura.origem === "simulada" && <span>Análise simulada</span>}
+            <p>{ambos ? "A mesma captura apresenta indícios de buraco e de descarte irregular." : rotuloSituacao[captura.situacaoAnalise]}</p>
+            {captura.estadoAnalise === "concluida" && <ul>
+              <li><strong>{rotuloCategoria.buraco}:</strong> {captura.buraco ? rotuloClassificacao[captura.buraco] : "Sem classificação"}</li>
+              <li><strong>{rotuloCategoria.descarte_irregular}:</strong> {captura.descarteIrregular ? rotuloClassificacao[captura.descarteIrregular] : "Sem classificação"}</li>
+            </ul>}
+          </div>
+        </>}
+      </div>
+    );
+  }
+
   return (
     <section className="captura-page">
       <p><Link to={voltarPara}>Voltar</Link></p>
@@ -110,17 +152,7 @@ export function CapturaPage() {
       {captura ? (
         <div className="revisao captura-detalhe">
           <div className="painel">
-            {erroImagem ? <Estado tipo="erro" titulo={erroImagem} /> : null}
-            {imagemUrl && !imagemFalhou ? (
-              <img
-                className="foto-revisao"
-                src={imagemUrl}
-                alt={`Foto da captura ${captura.capturaId}`}
-                onError={() => setImagemFalhou(true)}
-              />
-            ) : null}
-            {imagemFalhou ? <Estado tipo="erro" titulo="O navegador não conseguiu exibir a foto." /> : null}
-            {!imagemUrl && !erroImagem && !imagemFalhou ? <Estado tipo="carregando" titulo="Carregando a foto autorizada." /> : null}
+            {foto}
             <dl className="dados-captura">
               <div><dt>Localização</dt><dd>{captura.latitude.toFixed(5)}, {captura.longitude.toFixed(5)}</dd></div>
               <div><dt>Precisão estimada</dt><dd>{Math.round(captura.precisaoMetros)} m</dd></div>

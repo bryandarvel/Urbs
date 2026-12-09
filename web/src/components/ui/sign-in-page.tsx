@@ -3,23 +3,23 @@
 import * as React from "react"
 
 /**
- * Sign In Page — a tela de login inteira, em duas colunas: o formulário à esquerda e, à direita, uma foto com
+ * Sign In Page â€” a tela de login inteira, em duas colunas: o formulÃ¡rio Ã  esquerda e, Ã  direita, uma foto com
  * depoimentos de clientes em vidro fosco por cima.
  *
- * - **Formulário**: o título, a descrição, o e-mail e a senha em campos de vidro que acendem em violeta com o foco, o
- *   olho que mostra e esconde a senha, "Manter conectado", "Esqueci a senha" e o botão de entrar. Embaixo, o "Continuar
+ * - **FormulÃ¡rio**: o tÃ­tulo, a descriÃ§Ã£o, o e-mail e a senha em campos de vidro que acendem em violeta com o foco, o
+ *   olho que mostra e esconde a senha, "Manter conectado", "Esqueci a senha" e o botÃ£o de entrar. Embaixo, o "Continuar
  *   com Google" e o "Criar conta".
- * - **Foto**: com heroImageSrc, a coluna da direita mostra a foto com cantos arredondados e, embaixo, até três
- *   depoimentos (um a partir de 768 px de largura, dois a partir de 1280, três a partir de 1536).
- * - **Entrada**: cada peça aparece em sequência, subindo e saindo do desfoque; a foto entra pela direita e os
- *   depoimentos por último. Com "reduzir movimento", tudo já aparece no lugar.
+ * - **Foto**: com heroImageSrc, a coluna da direita mostra a foto com cantos arredondados e, embaixo, atÃ© trÃªs
+ *   depoimentos (um a partir de 768 px de largura, dois a partir de 1280, trÃªs a partir de 1536).
+ * - **Entrada**: cada peÃ§a aparece em sequÃªncia, subindo e saindo do desfoque; a foto entra pela direita e os
+ *   depoimentos por Ãºltimo. Com "reduzir movimento", tudo jÃ¡ aparece no lugar.
  *
- * As larguras são as do próprio componente (container queries), não as da tela: dentro de um modal ou de uma coluna,
- * ele vira uma coluna só sem a foto, como num celular. O tema segue o sistema; theme="dark" ou "light" prende um deles.
+ * As larguras sÃ£o as do prÃ³prio componente (container queries), nÃ£o as da tela: dentro de um modal ou de uma coluna,
+ * ele vira uma coluna sÃ³ sem a foto, como num celular. O tema segue o sistema; theme="dark" ou "light" prende um deles.
  *
- * O ícone do Google é o oficial, de quatro cores; o olho é o do Lucide (licença ISC), desenhado aqui.
+ * O Ã­cone do Google Ã© o oficial, de quatro cores; o olho Ã© o do Lucide (licenÃ§a ISC), desenhado aqui.
  *
- * Autocontido: o React é o único import. Sem Tailwind, sem bibliotecas, sem arquivo CSS.
+ * Autocontido: o React Ã© o Ãºnico import. Sem Tailwind, sem bibliotecas, sem arquivo CSS.
  */
 
 export type Testimonial = {
@@ -32,11 +32,12 @@ export type Testimonial = {
 export type SignInPageProps = {
   title?: React.ReactNode
   description?: React.ReactNode
-  /** A foto da coluna da direita. Sem ela, o formulário fica sozinho, no centro. */
+  /** A foto da coluna da direita. Sem ela, o formulÃ¡rio fica sozinho, no centro. */
   heroImageSrc?: string
-  /** Até três depoimentos por cima da foto. */
+  heroContent?: React.ReactNode
+  /** AtÃ© trÃªs depoimentos por cima da foto. */
   testimonials?: Testimonial[]
-  /** O envio do formulário. Os campos chegam pelo nome: email, password e rememberMe. */
+  /** O envio do formulÃ¡rio. Os campos chegam pelo nome: email, password e rememberMe. */
   onSignIn?: (event: React.FormEvent<HTMLFormElement>) => void
   onGoogleSignIn?: () => void
   onResetPassword?: () => void
@@ -46,15 +47,15 @@ export type SignInPageProps = {
   feedback?: React.ReactNode
   footer?: React.ReactNode
   mode?: "sign-in" | "sign-up"
-  /** "system" segue o sistema (o padrão); "dark" e "light" prendem um tema. */
+  /** "system" segue o sistema (o padrÃ£o); "dark" e "light" prendem um tema. */
   theme?: "system" | "dark" | "light"
   className?: string
 }
 
 export const signInHeroImage = "https://images.unsplash.com/photo-1519681393784-d120267933ba?w=1600&q=80&auto=format&fit=crop"
 
-// O React 19 sobe uma <style> com href e precedence para o <head>, uma vez só (fora da página e do textContent dela). O
-// React 18 não conhece isso: lá ela vai dentro da página, escondida e com o CSS cru, porque como filho de texto o SSR do
+// O React 19 sobe uma <style> com href e precedence para o <head>, uma vez sÃ³ (fora da pÃ¡gina e do textContent dela). O
+// React 18 nÃ£o conhece isso: lÃ¡ ela vai dentro da pÃ¡gina, escondida e com o CSS cru, porque como filho de texto o SSR do
 // 18 escaparia as aspas e quebraria os seletores.
 const HOISTS_STYLES = Number(React.version.split(".")[0]) >= 19
 
@@ -161,6 +162,7 @@ export function SignInPage({
   title = <span className="sip-title__light">Boas-vindas</span>,
   description = "Entre na sua conta e continue de onde parou",
   heroImageSrc,
+  heroContent,
   testimonials = [],
   onSignIn,
   onGoogleSignIn,
@@ -256,7 +258,7 @@ export function SignInPage({
               </div>}
 
               <button type="submit" className="sip-submit sip-in" style={step(6)} disabled={submitting}>
-                {signingUp ? "Criar conta" : submitting ? "Entrando…" : "Entrar"}
+                {signingUp ? "Criar conta" : submitting ? "Entrandoâ€¦" : "Entrar"}
               </button>
             </form>
 
@@ -289,9 +291,13 @@ export function SignInPage({
           </div>
         </section>
 
-        {heroImageSrc && (
+        {(heroContent || heroImageSrc) && (
           <section className="sip__hero-col">
-            <div className="sip-hero sip-in-right" style={{ ...step(3), backgroundImage: `url(${JSON.stringify(heroImageSrc)})` }} />
+            {heroContent ? (
+              <div className="sip-hero sip-hero--content">{heroContent}</div>
+            ) : (
+              <div className="sip-hero sip-in-right" style={{ ...step(3), backgroundImage: `url(${JSON.stringify(heroImageSrc)})` }} />
+            )}
             {testimonials.length > 0 && (
               <div className="sip-testimonials">
                 <TestimonialCard testimonial={testimonials[0]} delay={1000} />
@@ -315,54 +321,53 @@ export function SignInPage({
 }
 
 const SIP_CSS = `
-/* as cores: claro por padrão, escuro com o sistema no escuro, e o data-theme do componente prende um dos dois */
+/* as cores: claro por padrÃ£o, escuro com o sistema no escuro, e o data-theme do componente prende um dos dois */
 .sip {
   --sip-bg: #ffffff;
-  --sip-fg: #09090b;
+  --sip-fg: var(--urbs-coal);
   --sip-muted: #71717a;
   --sip-border: #e4e4e7;
   --sip-field: rgba(9, 9, 11, .05);
   --sip-hover: #f4f4f5;
-  --sip-primary: #18181b;
-  --sip-primary-hover: rgba(24, 24, 27, .9);
-  --sip-primary-fg: #fafafa;
-  --sip-accent: #8b5cf6;
-  --sip-accent-text: #7c3aed;
+  --sip-primary: var(--acao);
+  --sip-primary-hover: var(--acao-hover);
+  --sip-primary-fg: var(--acao-tinta);
+  --sip-accent: var(--urbs-blue);
+  --sip-accent-text: var(--acao-hover);
+  --sip-focus: var(--acao);
   --sip-card: rgba(255, 255, 255, .4);
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
   .sip[data-theme="system"] {
-    --sip-bg: #09090b;
-    --sip-fg: #fafafa;
-    --sip-muted: #a1a1aa;
+    --sip-bg: var(--urbs-coal);
+    --sip-fg: var(--urbs-paper);
+    --sip-muted: var(--urbs-grey);
     --sip-border: #27272a;
     --sip-field: rgba(250, 250, 250, .05);
     --sip-hover: #27272a;
-    --sip-primary: #fafafa;
-    --sip-primary-hover: rgba(250, 250, 250, .9);
-    --sip-primary-fg: #18181b;
-    --sip-accent-text: #a78bfa;
+    --sip-accent-text: var(--urbs-brand-sky);
+    --sip-danger: var(--erro);
+    --sip-focus: var(--foco);
     --sip-card: rgba(39, 39, 42, .4);
     color-scheme: dark;
   }
 }
 .sip[data-theme="dark"] {
-  --sip-bg: #09090b;
-  --sip-fg: #fafafa;
-  --sip-muted: #a1a1aa;
+  --sip-bg: var(--urbs-coal);
+  --sip-fg: var(--urbs-paper);
+  --sip-muted: var(--urbs-grey);
   --sip-border: #27272a;
   --sip-field: rgba(250, 250, 250, .05);
   --sip-hover: #27272a;
-  --sip-primary: #fafafa;
-  --sip-primary-hover: rgba(250, 250, 250, .9);
-  --sip-primary-fg: #18181b;
-  --sip-accent-text: #a78bfa;
+  --sip-accent-text: var(--urbs-brand-sky);
+  --sip-danger: var(--erro);
+  --sip-focus: var(--foco);
   --sip-card: rgba(39, 39, 42, .4);
   color-scheme: dark;
 }
 
-/* a página: a altura da tela, e as larguras dela mesma (container queries) decidem as colunas */
+/* a pÃ¡gina: a altura da tela, e as larguras dela mesma (container queries) decidem as colunas */
 .sip {
   box-sizing: border-box;
   width: 100%;
@@ -384,7 +389,7 @@ const SIP_CSS = `
 .sip__inner { display: flex; flex: 1 1 auto; flex-direction: column; width: 100%; }
 @container (min-width: 768px) { .sip__inner { flex-direction: row; } }
 
-/* a coluna do formulário */
+/* a coluna do formulÃ¡rio */
 .sip__form-col { display: flex; flex: 1 1 0%; align-items: center; justify-content: center; min-width: 0; padding: 32px; }
 .sip__form-wrap { display: flex; flex-direction: column; gap: 24px; width: 100%; max-width: 448px; }
 
@@ -406,7 +411,7 @@ const SIP_CSS = `
   backdrop-filter: blur(4px);
   transition: border-color .15s cubic-bezier(.4, 0, .2, 1), background-color .15s cubic-bezier(.4, 0, .2, 1);
 }
-.sip-field:focus-within { border-color: color-mix(in srgb, #a78bfa 70%, transparent); background: color-mix(in srgb, var(--sip-accent) 10%, transparent); }
+.sip-field:focus-within { border-color: var(--sip-focus); background: color-mix(in srgb, var(--sip-accent) 10%, transparent); }
 .sip .sip-input {
   display: block;
   width: 100%;
@@ -425,7 +430,7 @@ const SIP_CSS = `
   appearance: none;
 }
 .sip-input::placeholder { color: var(--sip-muted); opacity: 1; }
-/* o autopreenchimento do navegador não pinta o campo de amarelo nem de azul */
+/* o autopreenchimento do navegador nÃ£o pinta o campo de amarelo nem de azul */
 .sip-input:-webkit-autofill,
 .sip-input:-webkit-autofill:hover,
 .sip-input:-webkit-autofill:focus {
@@ -454,7 +459,7 @@ const SIP_CSS = `
   transition: color .15s cubic-bezier(.4, 0, .2, 1);
 }
 .sip-eye:hover { color: var(--sip-fg); }
-.sip-eye:focus-visible { outline: 2px solid var(--sip-accent); outline-offset: 2px; border-radius: 6px; }
+.sip-eye:focus-visible { outline: 2px solid var(--sip-focus); outline-offset: 2px; border-radius: 6px; }
 .sip-eye svg { display: block; width: 20px; height: 20px; }
 
 .sip-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 14px; line-height: 20px; }
@@ -486,11 +491,11 @@ const SIP_CSS = `
 }
 .sip-check__box:checked { border-color: var(--sip-accent); background: var(--sip-accent); }
 .sip-check__box:checked::before { scale: 1; }
-.sip-check__box:focus-visible { outline: 2px solid var(--sip-accent); outline-offset: 2px; }
+.sip-check__box:focus-visible { outline: 2px solid var(--sip-focus); outline-offset: 2px; }
 
 .sip-link { color: var(--sip-accent-text); text-decoration: none; text-underline-offset: 3px; transition: color .15s; }
 .sip-link:hover { text-decoration: underline; }
-.sip-link:focus-visible { outline: 2px solid var(--sip-accent); outline-offset: 2px; border-radius: 4px; }
+.sip-link:focus-visible { outline: 2px solid var(--sip-focus); outline-offset: 2px; border-radius: 4px; }
 
 .sip-submit,
 .sip-google-btn {
@@ -517,22 +522,25 @@ const SIP_CSS = `
 .sip-google-btn { border: 1px solid var(--sip-border); background: transparent; color: var(--sip-fg); }
 .sip-google-btn:hover { background: var(--sip-hover); }
 .sip-submit:focus-visible,
-.sip-google-btn:focus-visible { outline: 2px solid var(--sip-accent); outline-offset: 2px; }
+.sip-google-btn:focus-visible { outline: 2px solid var(--sip-focus); outline-offset: 2px; }
 .sip-google { display: block; flex-shrink: 0; width: 20px; height: 20px; }
 
-/* "Ou continue com" no meio de um fio: o fundo do texto é o da página */
+/* "Ou continue com" no meio de um fio: o fundo do texto Ã© o da pÃ¡gina */
 .sip-divider { position: relative; display: flex; align-items: center; justify-content: center; }
 .sip-divider__line { width: 100%; border-top: 1px solid var(--sip-border); }
 .sip-divider__text { position: absolute; padding: 0 16px; background: var(--sip-bg); color: var(--sip-muted); font-size: 14px; line-height: 20px; }
 
 .sip-signup { margin: 0; text-align: center; font-size: 14px; line-height: 20px; color: var(--sip-muted); }
 .sip-feedback { margin: 0; font-size: 14px; line-height: 20px; text-align: center; color: var(--sip-muted); }
-.sip-feedback[role="alert"] { color: #fda4af; }
+.sip-feedback[role="alert"] { color: var(--sip-danger, #B82D00); }
 
-/* a coluna da foto: só a partir de 768 px de largura */
+/* a coluna da foto: sÃ³ a partir de 768 px de largura */
 .sip__hero-col { position: relative; display: none; flex: 1 1 0%; min-width: 0; padding: 16px; }
 @container (min-width: 768px) { .sip__hero-col { display: block; } }
 .sip-hero { position: absolute; inset: 16px; border-radius: 24px; background-position: center; background-size: cover; background-repeat: no-repeat; }
+.sip-hero--content { overflow: hidden; background: #0a0a0a; }
+.sip-hero--content > .g3d-demo { height: 100%; }
+.urbs-globe-status { display: grid; place-items: center; min-height: 100%; margin: 0; padding: 24px; color: #f2efe8; text-align: center; }
 
 .sip-testimonials { position: absolute; bottom: 32px; left: 50%; display: flex; justify-content: center; gap: 16px; width: 100%; padding: 0 32px; translate: -50% 0; }
 .sip-testimonials__more { display: none; }
@@ -561,7 +569,7 @@ const SIP_CSS = `
 .sip-testimonial__handle { margin: 0; color: var(--sip-muted); }
 .sip-testimonial__text { margin: 4px 0 0; padding: 0; border: 0; font: inherit; color: color-mix(in srgb, var(--sip-fg) 80%, transparent); }
 
-/* a entrada: cada peça sobe e sai do desfoque, na ordem do --sip-delay; a foto vem da direita */
+/* a entrada: cada peÃ§a sobe e sai do desfoque, na ordem do --sip-delay; a foto vem da direita */
 .sip-in { opacity: 0; filter: blur(4px); transform: translateY(10px); animation: sip-fade-slide-in .6s ease-out var(--sip-delay, 0ms) forwards; }
 .sip-in-right { opacity: 0; filter: blur(4px); transform: translateX(32px); animation: sip-slide-right-in .8s ease-out var(--sip-delay, 0ms) forwards; }
 .sip-in-up { opacity: 0; filter: blur(4px); transform: translateY(20px) scale(.95); animation: sip-testimonial-in .6s ease-out var(--sip-delay, 0ms) forwards; }

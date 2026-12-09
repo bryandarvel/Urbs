@@ -4,9 +4,9 @@ Quatro estudantes têm uma semana para demonstrar um levantamento urbano. A pref
 
 ## Fluxo da demonstração
 
-1. O coletor abre o site no celular, autoriza câmera e localização e confere a foto antes de enviar. A coleta é online.
+1. O coletor tira a foto pela câmera do site. Ao disparar, o site solicita a posição do aparelho. Se não obtiver uma leitura próxima ao horário do disparo, o coletor precisa refazer a captura no local.
 
-2. A aplicação guarda a foto, o horário da captura, latitude, longitude e precisão estimada. O ponto representa a posição do aparelho durante a captura.
+2. A aplicação guarda a foto, o horário da captura, latitude, longitude e precisão estimada numa fila do navegador vinculada à conta. O ponto representa a posição do aparelho durante a captura. O coletor pode revisar, remover e enviar as pendentes em lote quando tiver conexão. A fila persiste neste navegador até o envio, a remoção manual ou a limpeza dos dados do site.
 
 3. A visão computacional analisa a foto automaticamente. Buraco e possível descarte irregular de lixo são categorias independentes. Cada uma pode estar presente, ausente ou inconclusiva. Falha técnica e análise pendente têm estados próprios.
 

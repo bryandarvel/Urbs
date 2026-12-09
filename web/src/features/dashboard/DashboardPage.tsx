@@ -1,69 +1,59 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { MapContainer, Marker, Popup, TileLayer, useMap } from "react-leaflet";
-import L from "leaflet";
-import markerIcon from "leaflet/dist/images/marker-icon.png";
-import markerIcon2x from "leaflet/dist/images/marker-icon-2x.png";
-import markerShadow from "leaflet/dist/images/marker-shadow.png";
-import "leaflet/dist/leaflet.css";
-import type { FiltroCategoria, Indicadores, PontoMapa } from "../../shared/contracts/urbs";
+import type { Categoria, PontoMapa } from "../../shared/contracts/urbs";
 import { ehErroApi } from "../../shared/contracts/urbs";
 import { api, dadosSimulados } from "../../shared/api/client";
 import { useSessao } from "../../shared/auth/sessao";
-import { rotuloCategoria, textoCategorias } from "../../shared/rotulos";
-import { AvisoSimulado, Estado } from "../../shared/ui/Estado";
-import { agregar } from "./agregar";
+import { formatarHorario } from "../../shared/horario";
+import { textoCategorias } from "../../shared/rotulos";
+import { Estado } from "../../shared/ui/Estado";
+import { CapturaRegistro } from "../capturas/CapturaPage";
+import { agregar, contar, type AreaMapa } from "./agregar";
+import { CapturasPorDia } from "./CapturasPorDia";
+import { formaCategoria, MapaConsulta, SimboloMapa } from "./MapaConsulta";
+import "./dashboard.css";
 
-const icone = L.icon({
-  iconUrl: markerIcon,
-  iconRetinaUrl: markerIcon2x,
-  shadowUrl: markerShadow,
-  iconSize: [25, 41],
-  iconAnchor: [12, 41],
-  popupAnchor: [1, -34],
-  shadowSize: [41, 41],
-});
-
-const filtros: { id: FiltroCategoria; rotulo: string }[] = [
-  { id: "todas", rotulo: "Todas" },
-  { id: "buraco", rotulo: rotuloCategoria.buraco },
-  { id: "descarte_irregular", rotulo: rotuloCategoria.descarte_irregular },
-];
-
-function AjustarVista({ pontos }: { pontos: PontoMapa[] }) {
-  const mapa = useMap();
-  useEffect(() => {
-    if (pontos.length === 0) {
-      mapa.setView([-25.43, -49.27], 12);
-      return;
-    }
-    const limites = L.latLngBounds(pontos.map((ponto) => [ponto.latitude, ponto.longitude]));
-    mapa.fitBounds(limites.pad(0.4), { maxZoom: 16 });
-  }, [mapa, pontos]);
-  return null;
-}
+const opcoes = [
+  { id: "buraco", titulo: "Buracos", indicador: "Com indício de buraco", forma: "buraco" },
+  { id: "descarte_irregular", titulo: "Descarte irregular", indicador: "Com indício de descarte irregular", forma: "descarte" },
+] as const;
 
 export function DashboardPage() {
   const { accessToken, expirar } = useSessao();
   const [pontos, setPontos] = useState<PontoMapa[] | null>(null);
-  const [indicadores, setIndicadores] = useState<Indicadores | null>(null);
+  const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState<string | null>(null);
-  const [filtro, setFiltro] = useState<FiltroCategoria>("todas");
+  const [categorias, setCategorias] = useState<Categoria[]>([]);
+  const [inicio, setInicio] = useState("");
+  const [fim, setFim] = useState("");
+  const [area, setArea] = useState<AreaMapa | null>(null);
+  const [selecionadoId, setSelecionadoId] = useState<string | null>(null);
+  const [revisao, setRevisao] = useState(0);
+  const [aviso, setAviso] = useState("");
+  const origemFoco = useRef<HTMLElement | null>(null);
+  const fecharRef = useRef<HTMLButtonElement>(null);
+  const listaRef = useRef<HTMLUListElement>(null);
+  const linhaSelecionada = useRef<HTMLButtonElement>(null);
+  const periodoInvalido = Boolean(inicio && fim && inicio > fim);
 
   useEffect(() => {
     let ativo = true;
-    setPontos(null);
+    setCarregando(true);
     setErro(null);
+    setAviso("");
     if (!accessToken) {
-      setErro("Entre com o perfil de consulta para abrir o dashboard.");
-      return () => { ativo = false; };
+      setPontos(null);
+      setSelecionadoId(null);
+      setErro("Entre com o perfil de consulta para abrir o mapa.");
+      setCarregando(false);
+      return;
     }
 
-    Promise.all([api.obterMapa(filtro, accessToken), api.obterIndicadores(accessToken)])
-      .then(([dadosMapa, dadosIndicadores]) => {
+    api.obterMapa("todas", accessToken)
+      .then((dados) => {
         if (!ativo) return;
-        setPontos(dadosMapa);
-        setIndicadores(dadosIndicadores);
+        setPontos(dados);
+        if (revisao > 0) setAviso("Levantamento atualizado.");
       })
       .catch((falha: unknown) => {
         if (!ativo) return;
@@ -71,116 +61,171 @@ export function DashboardPage() {
           expirar();
           return;
         }
-        setErro(ehErroApi(falha) && falha.tipo === "acesso_negado"
-          ? "Esta conta não tem permissão para consultar o dashboard."
-          : ehErroApi(falha) && "mensagem" in falha
-            ? falha.mensagem
-            : "Não foi possível carregar o mapa e os indicadores.");
-      });
+        if (ehErroApi(falha) && falha.tipo === "acesso_negado") {
+          setPontos(null);
+          setSelecionadoId(null);
+          setErro("Esta conta não tem permissão para consultar o mapa.");
+          return;
+        }
+        setErro(ehErroApi(falha) && "mensagem" in falha ? falha.mensagem : "Não foi possível carregar as capturas.");
+      }).finally(() => { if (ativo) setCarregando(false); });
     return () => { ativo = false; };
-  }, [accessToken, expirar, filtro]);
+  }, [accessToken, expirar, revisao]);
 
-  const visiveis = pontos ? agregar(pontos, filtro) : null;
-  const incluiSimulados = dadosSimulados
-    || (indicadores?.capturasSimuladas ?? 0) > 0
-    || (pontos?.some((ponto) => ponto.origem === "simulada") ?? false);
+  const visiveis = useMemo(() => pontos && !periodoInvalido ? agregar(pontos, categorias, inicio, fim, area) : [],
+    [pontos, periodoInvalido, categorias, inicio, fim, area]);
+  const { porCategoria, porDia } = useMemo(() => contar(visiveis), [visiveis]);
+  const selecionado = visiveis.find((ponto) => ponto.capturaId === selecionadoId);
+  const selecionadoVisivel = selecionado?.capturaId;
+  const temContagem = pontos !== null && !periodoInvalido;
+  const filtrosAtivos = Boolean(inicio || fim || categorias.length || area);
+
+  useEffect(() => {
+    if (!selecionadoVisivel) return;
+    const lista = listaRef.current;
+    const linha = linhaSelecionada.current;
+    if (lista && linha) {
+      const area = lista.getBoundingClientRect();
+      const item = linha.getBoundingClientRect();
+      if (item.top < area.top) lista.scrollTop += item.top - area.top;
+      else if (item.bottom > area.bottom) lista.scrollTop += item.bottom - area.bottom;
+    }
+    fecharRef.current?.focus({ preventScroll: window.matchMedia("(min-width: 921px)").matches });
+  }, [selecionadoVisivel]);
+
+  useEffect(() => {
+    if (pontos && selecionadoId && !selecionadoVisivel) {
+      setSelecionadoId(null);
+      setAviso("A captura selecionada saiu do recorte.");
+    }
+  }, [pontos, selecionadoId, selecionadoVisivel]);
+
+  function abrir(id: string, origem: HTMLElement | null) {
+    origemFoco.current = origem;
+    if (id === selecionadoId) fecharRef.current?.focus({ preventScroll: true });
+    else setSelecionadoId(id);
+  }
+
+  function fechar() {
+    setSelecionadoId(null);
+    requestAnimationFrame(() => origemFoco.current?.focus({ preventScroll: true }));
+  }
+
+  function atualizar() {
+    setRevisao((valor) => valor + 1);
+  }
 
   return (
-    <section className="dashboard-page">
-      <header className="tela-cabecalho dashboard-cabecalho">
-        <div>
-          <p className="tela-eyebrow">Área de consulta</p>
-          <h1>Mapa e indicadores</h1>
-          <p>Acompanhe as capturas com indícios e explore os resultados por categoria.</p>
-        </div>
-        <span className="dashboard-selo">Equipe consultora</span>
+    <section className="levantamento" aria-labelledby="levantamento-titulo" onKeyDown={(evento) => {
+      if (evento.key === "Escape" && selecionado) {
+        evento.preventDefault();
+        fechar();
+      }
+    }}>
+      <header className="levantamento-cabecalho">
+        <h1 id="levantamento-titulo">Levantamento urbano</h1>
+        {dadosSimulados && <span>Dados simulados</span>}
+        {!dadosSimulados && visiveis.some(({ origem }) => origem === "simulada") && <span>Inclui análises simuladas</span>}
       </header>
-      {incluiSimulados ? <AvisoSimulado>Os pontos simulados estão identificados na origem do registro.</AvisoSimulado> : null}
-      {erro ? <Estado tipo="erro" titulo={erro} /> : null}
-      {(pontos === null || indicadores === null) && !erro
-        ? <Estado tipo="carregando" titulo="Carregando capturas com indícios." />
-        : null}
 
-      {visiveis && indicadores ? (
-        <>
-          <div className="filtros" role="group" aria-label="Filtrar categorias do mapa">
-            {filtros.map((item) => (
-              <button
-                key={item.id}
-                className="botao-secundario"
-                type="button"
-                aria-pressed={filtro === item.id}
-                onClick={() => setFiltro(item.id)}
-              >
-                {item.rotulo}
-              </button>
+      <div className="levantamento-filtros">
+        <fieldset>
+          <legend>{inicio || fim ? "Período" : "Período · Todos os dias"}</legend>
+          <div className="levantamento-periodo">
+            <label>De<input type="date" value={inicio} onChange={(evento) => setInicio(evento.target.value)} /></label>
+            <label>Até<input type="date" value={fim} onChange={(evento) => setFim(evento.target.value)} /></label>
+          </div>
+        </fieldset>
+        <fieldset>
+          <legend>Categorias</legend>
+          <div className="levantamento-categorias">
+            <button type="button" aria-pressed={!categorias.length} onClick={() => setCategorias([])}>Todas</button>
+            {opcoes.map(({ id, titulo, forma }) => (
+              <button key={id} type="button" aria-pressed={categorias.includes(id)} onClick={() => {
+                setCategorias((atuais) => atuais.includes(id) ? atuais.filter((item) => item !== id) : [...atuais, id]);
+              }}><SimboloMapa forma={forma} />{titulo}</button>
             ))}
           </div>
+        </fieldset>
+        <div className="levantamento-comandos">
+          {filtrosAtivos && <button className="botao-secundario" type="button" onClick={() => {
+            setCategorias([]);
+            setInicio("");
+            setFim("");
+            setArea(null);
+          }}>Limpar filtros</button>}
+          <button className="botao-secundario" type="button" onClick={atualizar} disabled={carregando}>Atualizar</button>
+        </div>
+      </div>
 
-          <div className="indicadores dashboard-indicadores" aria-label="Totais gerais de capturas com indícios">
-            <article className="dashboard-metrica dashboard-metrica--principal">
-              <span>Total de capturas com indícios</span>
-              <strong>{indicadores.totalCapturasComIndicios}</strong>
-              <small>Capturas únicas</small>
-            </article>
-            <article className="dashboard-metrica">
-              <span>Buraco</span>
-              <strong>{indicadores.porCategoria.buraco}</strong>
-              <small>Com indício detectado</small>
-            </article>
-            <article className="dashboard-metrica">
-              <span>Descarte irregular</span>
-              <strong>{indicadores.porCategoria.descarte_irregular}</strong>
-              <small>Com indício detectado</small>
-            </article>
+      {periodoInvalido && <Estado tipo="erro" titulo="A data inicial deve ser anterior ou igual à data final." />}
+      {erro && <Estado tipo="erro" titulo={erro} detalhe={pontos
+        ? "Exibindo a última consulta. Use Atualizar para tentar novamente."
+        : "Use Atualizar para tentar novamente."} />}
+      {carregando && <Estado tipo="carregando" titulo="Carregando as capturas." />}
+      <div className="levantamento-sr" role="status">{aviso}</div>
+
+      <dl className="levantamento-totais" aria-label="Indicadores do recorte selecionado"
+        aria-describedby="levantamento-totais-nota">
+        <div>
+          <dt><SimboloMapa forma="total" />Capturas com indícios</dt>
+          <dd>{temContagem ? visiveis.length : "—"}</dd>
+        </div>
+        {opcoes.map(({ id, indicador, forma }) => (
+          <div key={id}>
+            <dt><SimboloMapa forma={forma} />{indicador}</dt>
+            <dd>{temContagem ? porCategoria[id] : "—"}</dd>
           </div>
+        ))}
+      </dl>
+      <p className="levantamento-totais-nota" id="levantamento-totais-nota">Uma captura pode contar nas duas categorias.</p>
 
-          {visiveis.length === 0 ? <Estado tipo="vazio" titulo="Nenhuma captura com indícios neste filtro." /> : null}
+      <div className="levantamento-layout">
+        <MapaConsulta pontos={visiveis} universo={pontos} selecionado={selecionado}
+          area={area} aplicarArea={setArea} abrir={abrir} />
 
-          <section className="dashboard-mapa-painel" aria-labelledby="dashboard-mapa-titulo">
-            <div className="dashboard-subcabecalho">
-              <div>
-                <p className="tela-eyebrow">Visão territorial</p>
-                <h2 id="dashboard-mapa-titulo">Capturas no mapa</h2>
-              </div>
-              <span>{visiveis.length} {visiveis.length === 1 ? "ponto" : "pontos"}</span>
-            </div>
-            <MapContainer className="mapa" center={[-25.43, -49.27]} zoom={12} scrollWheelZoom={false}>
-              <TileLayer
-                attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-                url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-              />
-              <AjustarVista pontos={visiveis} />
-              {visiveis.map((ponto) => (
-                <Marker key={ponto.capturaId} position={[ponto.latitude, ponto.longitude]} icon={icone}>
-                  <Popup>
-                    <strong>{textoCategorias(ponto.categorias)}</strong>
-                    <br />
-                    Origem: {ponto.origem === "simulada" ? "Simulada" : "Modelo"}
-                    <br />
-                    <Link to={`/capturas/${encodeURIComponent(ponto.capturaId)}`}>Ver captura</Link>
-                  </Popup>
-                </Marker>
-              ))}
-            </MapContainer>
-          </section>
-
-          <h2 className="dashboard-lista-titulo">Capturas neste filtro</h2>
-          {visiveis.length === 0 ? <p>Nenhum ponto para listar.</p> : (
-            <ul className="lista">
+        <aside className="levantamento-lateral" aria-label="Capturas do levantamento">
+          <section className="levantamento-registros" aria-labelledby="levantamento-capturas-titulo">
+            <header>
+              <h2 id="levantamento-capturas-titulo">Capturas</h2>
+              {temContagem && <span>{visiveis.length} {visiveis.length === 1 ? "registro" : "registros"}</span>}
+            </header>
+            {temContagem && !visiveis.length && <p className="levantamento-vazio" role="status">
+              Nenhuma captura com indícios neste recorte.
+            </p>}
+            {visiveis.length > 0 && <ul className="levantamento-lista" ref={listaRef}>
               {visiveis.map((ponto) => (
                 <li key={ponto.capturaId}>
-                  <Link to={`/capturas/${encodeURIComponent(ponto.capturaId)}`}>
-                    <strong>{textoCategorias(ponto.categorias)}</strong>
-                    <p className="meta">{ponto.capturaId} · {new Date(ponto.capturadoEm).toLocaleString("pt-BR")}</p>
-                    <p className="meta">Origem: {ponto.origem === "simulada" ? "Simulada" : "Modelo"}</p>
-                  </Link>
+                  <button type="button" ref={ponto === selecionado ? linhaSelecionada : null} aria-pressed={ponto === selecionado}
+                    aria-controls={ponto === selecionado ? "levantamento-detalhe" : undefined}
+                    onClick={(evento) => abrir(ponto.capturaId, evento.currentTarget)}>
+                    <SimboloMapa forma={formaCategoria(ponto.categorias)} />
+                    <span>
+                      <strong>{ponto.capturaId}</strong>
+                      <span>{textoCategorias(ponto.categorias)}</span>
+                      <time dateTime={ponto.capturadoEm}>{formatarHorario(ponto.capturadoEm)}</time>
+                    </span>
+                    <span className="levantamento-linha-marca" aria-hidden="true">{ponto === selecionado ? "✓" : "›"}</span>
+                  </button>
                 </li>
               ))}
-            </ul>
-          )}
-        </>
-      ) : null}
+            </ul>}
+          </section>
+
+          {selecionado && <section className="levantamento-detalhe" id="levantamento-detalhe" aria-labelledby="levantamento-detalhe-titulo">
+            <header>
+              <h2 id="levantamento-detalhe-titulo">Detalhe da captura</h2>
+              <button ref={fecharRef} className="botao-secundario" type="button" onClick={fechar}>Fechar detalhe</button>
+            </header>
+            <div className="levantamento-detalhe-corpo" role="group" aria-label="Dados da captura" tabIndex={0} key={selecionado.capturaId}>
+              <CapturaRegistro capturaId={selecionado.capturaId} compacto />
+              <Link className="levantamento-link" to={`/capturas/${encodeURIComponent(selecionado.capturaId)}`}>Abrir captura em página própria</Link>
+            </div>
+          </section>}
+        </aside>
+      </div>
+
+      <CapturasPorDia dias={porDia} inicio={inicio} fim={fim} />
     </section>
   );
 }

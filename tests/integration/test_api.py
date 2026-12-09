@@ -5,7 +5,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from io import BytesIO
 from pathlib import Path
-from threading import Barrier
+from threading import Barrier, Lock
 from time import monotonic, sleep
 from uuid import UUID, uuid4
 
@@ -44,6 +44,8 @@ METADADOS = {
 class SupabaseSimulado:
     objetos: dict[str, bytes] = field(default_factory=dict)
     falhar_upload: bool = False
+    perder_resposta_upload: bool = False
+    trava: Lock = field(default_factory=Lock)
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
         caminho = request.url.path
@@ -76,7 +78,13 @@ class SupabaseSimulado:
             assert request.headers["x-upsert"] == "false"
             if self.falhar_upload:
                 return httpx.Response(500)
-            self.objetos[chave] = request.content
+            with self.trava:
+                if chave in self.objetos:
+                    return httpx.Response(409)
+                self.objetos[chave] = request.content
+                if self.perder_resposta_upload:
+                    self.perder_resposta_upload = False
+                    raise httpx.ReadTimeout("Resposta perdida", request=request)
             return httpx.Response(200, json={"Key": f"capturas/{chave}"})
         assert request.method == "GET" and caminho.startswith(
             "/storage/v1/object/authenticated/capturas/"
@@ -181,6 +189,40 @@ def test_upload_leitura_interna_e_persistencia(ambiente, jpeg):
         assert entregue.content == jpeg
         assert entregue.headers["content-type"] == "image/jpeg"
         assert entregue.headers["cache-control"] == "private, no-store"
+
+
+def test_reenvio_mesma_chave_recupera_confirmacao_sem_duplicar(ambiente, jpeg):
+    cliente, engine, supabase, _ = ambiente
+    dados = {**METADADOS, "chave_envio": str(uuid4())}
+    supabase.perder_resposta_upload = True
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        respostas = list(executor.map(lambda _: enviar(cliente, jpeg, dados), range(2)))
+    assert [resposta.status_code for resposta in respostas] == [201, 201]
+    assert respostas[0].json() == respostas[1].json()
+    assert enviar(cliente, jpeg, dados).json() == respostas[0].json()
+    assert enviar(cliente, jpeg, {**dados, "latitude": "10"}).status_code == 409
+    assert enviar(cliente, jpeg + b"extra", dados).status_code == 409
+    outra_conta = enviar(cliente, jpeg, dados, OUTRO)
+    assert outra_conta.status_code == 201
+    assert outra_conta.json()["captura_id"] != respostas[0].json()["captura_id"]
+    with engine.connect() as conexao:
+        assert conexao.scalar(sa.select(sa.func.count()).select_from(capturas)) == 2
+    assert len(supabase.objetos) == 2
+
+
+def test_reenvio_retoma_reserva_apos_falha_sem_objeto(ambiente, jpeg):
+    cliente, engine, supabase, _ = ambiente
+    dados = {**METADADOS, "chave_envio": str(uuid4())}
+    supabase.falhar_upload = True
+    assert enviar(cliente, jpeg, dados).status_code == 503
+    assert not supabase.objetos
+    with engine.connect() as conexao:
+        reserva = conexao.execute(sa.select(capturas.c.id, capturas.c.disponivel_em)).one()
+    assert reserva.disponivel_em is None
+    supabase.falhar_upload = False
+    resposta = enviar(cliente, jpeg, dados)
+    assert resposta.status_code == 201
+    assert resposta.json()["captura_id"] == str(reserva.id)
 
 
 @pytest.mark.parametrize(

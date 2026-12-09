@@ -6,7 +6,9 @@ import { Estado } from "../shared/ui/Estado";
 import { LoginPage } from "../features/login/LoginPage";
 import { CadastroPage } from "../features/login/CadastroPage";
 import SignInPageDemo from "../components/sign-in-page-demo";
+import { GloboUrbs } from "../components/GloboUrbs";
 import { ColetaPage } from "../features/coleta/ColetaPage";
+import { ProvedorCapturasRecentes } from "../features/coleta/CapturasRecentes";
 import { CapturaPage } from "../features/capturas/CapturaPage";
 import { DashboardPage } from "../features/dashboard/DashboardPage";
 import { LandingPage } from "../features/landing/LandingPage";
@@ -41,10 +43,24 @@ function Inicio() {
   return <LandingPage />;
 }
 
+function MarcaDoTopo() {
+  return (
+    <Link className="marca marca-link" to="/" aria-label="Urbs, página inicial">
+      <UrbsLogo className="marca-logo" />
+      <span>URBS</span>
+    </Link>
+  );
+}
+
 function Moldura({ children }: { children: ReactNode }) {
   const { perfil, sair, carregando } = useSessao();
   const { pathname } = useLocation();
-  if (pathname.replace(/\/$/, "") === "/sign-in-page") return children;
+  if (["/sign-in-page", "/globo"].includes(pathname.replace(/\/$/, ""))) {
+    return <>
+      <header className="topo"><MarcaDoTopo /></header>
+      {children}
+    </>;
+  }
   if (carregando) {
     return <main className="conteudo"><Estado tipo="carregando" titulo="Restaurando a sessão." /></main>;
   }
@@ -54,10 +70,7 @@ function Moldura({ children }: { children: ReactNode }) {
     <div className="moldura">
       <a className="pular" href="#conteudo">Pular para o conteúdo</a>
       <header className="topo">
-        <Link className="marca marca-link" to="/" aria-label="Urbs, página inicial">
-          <UrbsLogo className="marca-logo" />
-          <span>URBS</span>
-        </Link>
+        <MarcaDoTopo />
         <nav className="nav" aria-label="Principal">
           {perfil === "coletor" ? (
             <Link to="/coleta" aria-current={pathname === "/coleta" ? "page" : undefined}>Coleta</Link>
@@ -73,11 +86,12 @@ function Moldura({ children }: { children: ReactNode }) {
 }
 
 export function Rotas() {
-  const { perfil } = useSessao();
-  return (
+  const { perfil, id } = useSessao();
+  const telas = (
     <Moldura>
       <Routes>
         <Route path="/sign-in-page" element={<SignInPageDemo />} />
+        <Route path="/globo" element={<GloboUrbs />} />
         <Route path="/login" element={perfil ? <Inicio /> : <LoginPage />} />
         <Route path="/cadastro" element={perfil ? <Inicio /> : <CadastroPage />} />
         <Route path="/coleta" element={<ExigirPerfil perfil="coletor"><ColetaPage /></ExigirPerfil>} />
@@ -88,4 +102,7 @@ export function Rotas() {
       </Routes>
     </Moldura>
   );
+  return perfil === "coletor"
+    ? <ProvedorCapturasRecentes key={id}>{telas}</ProvedorCapturasRecentes>
+    : telas;
 }
