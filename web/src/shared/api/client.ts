@@ -5,6 +5,7 @@ import type {
   Indicadores,
   Perfil,
   PontoMapa,
+  Processamento,
   Sessao,
   UploadCaptura,
   UploadCapturaResposta,
@@ -45,6 +46,21 @@ type IndicadoresApi = {
   capturas_simuladas: number;
 };
 
+type GrupoProcessamentoApi = {
+  total: number;
+  recentes: { captura_id: string; capturada_em: string }[];
+};
+
+function grupoProcessamento(grupo: GrupoProcessamentoApi): Processamento["aguardando"] {
+  return {
+    total: grupo.total,
+    recentes: grupo.recentes.map(({ captura_id, capturada_em }) => ({
+      capturaId: captura_id,
+      capturadoEm: capturada_em,
+    })),
+  };
+}
+
 function mensagemDaResposta(corpo: unknown, fallback: string): string {
   if (typeof corpo !== "object" || corpo === null || !("detail" in corpo)) return fallback;
   const detalhe = corpo.detail;
@@ -83,11 +99,11 @@ function erroHttp(status: number, corpo: unknown, falhaEnvio: boolean): ErroApi 
 
 async function requisicao(
   path: string,
-  accessToken: string,
+  accessToken: string | null,
   init: RequestInit = {},
   falhaEnvio = false,
 ): Promise<Response> {
-  if (!accessToken) throw { tipo: "sessao_expirada" } satisfies ErroApi;
+  if (accessToken === "") throw { tipo: "sessao_expirada" } satisfies ErroApi;
   if (!baseUrl) {
     throw {
       tipo: falhaEnvio ? "falha_envio" : "indisponivel",
@@ -96,7 +112,7 @@ async function requisicao(
   }
 
   const headers = new Headers(init.headers);
-  headers.set("Authorization", `Bearer ${accessToken}`);
+  if (accessToken) headers.set("Authorization", `Bearer ${accessToken}`);
   let resposta: Response;
   try {
     resposta = await fetch(`${baseUrl}${path}`, { ...init, headers });
@@ -124,6 +140,14 @@ async function json<T>(path: string, accessToken: string, init?: RequestInit, fa
 }
 
 const apiHttp = {
+  async solicitarAcesso(nome: string, email: string): Promise<void> {
+    await requisicao("/solicitacoes-acesso", null, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ nome, email }),
+    });
+  },
+
   async obterSessao(accessToken: string): Promise<Sessao> {
     return json<Sessao>("/sessao", accessToken);
   },
@@ -190,9 +214,24 @@ const apiHttp = {
       capturasSimuladas: indicadores.capturas_simuladas,
     };
   },
+
+  async obterProcessamento(accessToken: string, signal: AbortSignal): Promise<Processamento> {
+    const grupos = await json<Record<keyof Processamento, GrupoProcessamentoApi>>(
+      "/dashboard/processamento", accessToken, { signal },
+    );
+    return {
+      aguardando: grupoProcessamento(grupos.aguardando),
+      em_analise: grupoProcessamento(grupos.em_analise),
+      falha: grupoProcessamento(grupos.falha),
+    };
+  },
 };
 
 export const api = {
+  async solicitarAcesso(nome: string, email: string): Promise<void> {
+    if (!usarExemplos) await apiHttp.solicitarAcesso(nome, email);
+  },
+
   restaurar(perfil: Perfil | null) {
     if (usarExemplos) apiSimulada.restaurar(perfil);
   },
@@ -242,5 +281,11 @@ export const api = {
     return usarExemplos
       ? apiSimulada.obterIndicadores()
       : apiHttp.obterIndicadores(accessToken);
+  },
+
+  obterProcessamento(accessToken: string, signal: AbortSignal): Promise<Processamento> {
+    return usarExemplos
+      ? apiSimulada.obterProcessamento()
+      : apiHttp.obterProcessamento(accessToken, signal);
   },
 };

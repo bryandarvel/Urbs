@@ -9,6 +9,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy import create_engine
 
+from backend.app.acesso.api.rotas import router as acesso_router
+from backend.app.acesso.infrastructure.postgres import SolicitacoesAcessoSQL
 from backend.app.analise.application.executor import ExecutorAnalise, ModeloVisao
 from backend.app.analise.infrastructure.postgres import AnalisesSQL
 from backend.app.analise.infrastructure.visao import VisaoHTTP, VisaoSimulada
@@ -52,6 +54,7 @@ def criar_app(
                     ),
                 )
                 app.state.consultas = ConsultasSQL(engine)
+                app.state.solicitacoes_acesso = SolicitacoesAcessoSQL(engine)
                 if settings.analise_modo == "desativada":
                     yield
                 else:
@@ -91,6 +94,7 @@ def criar_app(
         )
     app.include_router(capturas_router)
     app.include_router(consultas_router)
+    app.include_router(acesso_router)
 
     @app.exception_handler(FalhaArmazenamento)
     @app.exception_handler(FalhaPersistencia)

@@ -26,7 +26,6 @@ export default function SignInPageDemo() {
           const data = new FormData(event.currentTarget)
           show(`Entrando como ${data.get("email")}${data.get("rememberMe") ? ", e mantendo a conexão" : ""}`)
         }}
-        onGoogleSignIn={() => show("Continuar com Google")}
         onResetPassword={() => show("Esqueci a senha")}
         onCreateAccount={() => show("Criar conta")}
       />
