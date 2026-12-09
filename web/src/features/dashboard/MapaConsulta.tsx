@@ -123,7 +123,7 @@ export function MapaConsulta({ pontos, universo, selecionado, area, aplicarArea,
   }
 
   return (
-    <section className="levantamento-mapa" aria-label="Mapa das capturas">
+    <section className="levantamento-mapa" id="mapa" tabIndex={-1} aria-label="Mapa das capturas">
       <header className="levantamento-mapa-barra">
         <div>
           <h2>Mapa das capturas</h2>

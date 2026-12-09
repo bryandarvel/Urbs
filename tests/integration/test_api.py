@@ -40,6 +40,38 @@ METADADOS = {
 }
 
 
+def test_solicitacao_nao_provisiona_perfil_e_deduplica_email(ambiente):
+    cliente, engine, _, _ = ambiente
+    dados = {"email": " PESSOA@example.com ", "nome": " Pessoa de Teste "}
+    assert cliente.post("/solicitacoes-acesso", json=dados).status_code == 202
+    repetida = {"email": "pessoa@example.com", "nome": "Outro nome"}
+    resposta = cliente.post("/solicitacoes-acesso", json=repetida)
+    assert resposta.status_code == 202
+    assert resposta.content == b""
+    assert (
+        cliente.post(
+            "/solicitacoes-acesso", json={**dados, "urbs_perfil": "consulta"}
+        ).status_code
+        == 422
+    )
+    assert (
+        cliente.post(
+            "/solicitacoes-acesso", json={**dados, "email": "email-invalido"}
+        ).status_code
+        == 422
+    )
+    assert (
+        cliente.get(
+            "/sessao", headers={"Authorization": "Bearer sem-perfil"}
+        ).status_code
+        == 403
+    )
+    with engine.connect() as conexao:
+        assert conexao.execute(
+            sa.text("SELECT email, nome FROM solicitacoes_acesso")
+        ).all() == [("pessoa@example.com", "Pessoa de Teste")]
+
+
 @dataclass
 class SupabaseSimulado:
     objetos: dict[str, bytes] = field(default_factory=dict)
@@ -131,6 +163,7 @@ def ambiente(banco_teste: str, monkeypatch: pytest.MonkeyPatch):
         supabase_publishable_key=SecretStr("publica-teste"),
         supabase_secret_key=SecretStr("sb_secret_teste"),
         frontend_origin="https://urbs.example",
+        analise_modo="desativada",
     )
     supabase = SupabaseSimulado()
     transporte = httpx.MockTransport(supabase)
@@ -217,7 +250,9 @@ def test_reenvio_retoma_reserva_apos_falha_sem_objeto(ambiente, jpeg):
     assert enviar(cliente, jpeg, dados).status_code == 503
     assert not supabase.objetos
     with engine.connect() as conexao:
-        reserva = conexao.execute(sa.select(capturas.c.id, capturas.c.disponivel_em)).one()
+        reserva = conexao.execute(
+            sa.select(capturas.c.id, capturas.c.disponivel_em)
+        ).one()
     assert reserva.disponivel_em is None
     supabase.falhar_upload = False
     resposta = enviar(cliente, jpeg, dados)
@@ -319,6 +354,72 @@ def test_falhas_parciais_nao_expoem_captura(ambiente, jpeg, falha):
     assert cliente.get(f"/capturas/{captura.id}", headers=CONSULTA).status_code == 404
     assert cliente.app.state.capturas.ler_imagem(captura.id) is None
     assert (captura.chave_imagem in supabase.objetos) == (falha == "disponibilizacao")
+
+
+def test_fila_de_processamento_conta_estado_da_ultima_tentativa(ambiente, jpeg):
+    cliente, engine, _, _ = ambiente
+    caminho = "/dashboard/processamento"
+    assert cliente.get(caminho).status_code == 401
+    assert cliente.get(caminho, headers=COLETOR).status_code == 403
+    assert cliente.get(caminho, headers=CONSULTA).json() == {
+        estado: {"total": 0, "recentes": []}
+        for estado in ("aguardando", "em_analise", "falha")
+    }
+
+    repositorio = AnalisesSQL(engine)
+    for cenario in ("ambas", "falha"):
+        assert enviar(cliente, jpeg).status_code == 201
+        assert ExecutorAnalise(
+            repositorio, cliente.app.state.capturas, VisaoSimulada(cenario)
+        ).processar_uma()
+
+    assert enviar(cliente, jpeg).status_code == 201
+    expirada = repositorio.reivindicar("simulada", 60)
+    assert expirada is not None
+    with engine.begin() as conexao:
+        conexao.execute(
+            tentativas.update()
+            .where(tentativas.c.captura_id == expirada.captura_id)
+            .values(expira_em=datetime.now(UTC) - timedelta(seconds=1))
+        )
+    ativa = repositorio.reivindicar("simulada", 60)
+    assert ativa is not None and ativa.captura_id == expirada.captura_id
+    assert ativa.numero == 2
+    ids_aguardando = [enviar(cliente, jpeg).json()["captura_id"] for _ in range(7)]
+    with engine.begin() as conexao:
+        conexao.execute(
+            capturas.update()
+            .where(capturas.c.id == UUID(ids_aguardando[-1]))
+            .values(disponivel_em=None)
+        )
+
+    resposta = cliente.get(caminho, headers=CONSULTA)
+    assert resposta.status_code == 200, resposta.text
+    grupos = resposta.json()
+    assert {estado: grupo["total"] for estado, grupo in grupos.items()} == {
+        "aguardando": 6,
+        "em_analise": 1,
+        "falha": 1,
+    }
+    assert [item["captura_id"] for item in grupos["aguardando"]["recentes"]] == sorted(
+        ids_aguardando[:-1]
+    )[:5]
+    assert grupos["em_analise"]["recentes"][0]["captura_id"] == str(ativa.captura_id)
+    assert set(grupos["falha"]["recentes"][0]) == {"captura_id", "capturada_em"}
+
+    with engine.begin() as conexao:
+        conexao.execute(
+            tentativas.update()
+            .where(
+                tentativas.c.captura_id == ativa.captura_id,
+                tentativas.c.numero == ativa.numero,
+            )
+            .values(expira_em=datetime.now(UTC) - timedelta(seconds=1))
+        )
+    fila_expirada = cliente.get(caminho, headers=CONSULTA).json()
+    assert fila_expirada["aguardando"]["total"] == 7
+    assert fila_expirada["em_analise"]["total"] == 0
+    assert fila_expirada["falha"]["total"] == 1
 
 
 def test_dashboard_usa_resultado_vigente_por_captura(ambiente, jpeg):

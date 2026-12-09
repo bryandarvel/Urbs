@@ -2,25 +2,7 @@
 
 import * as React from "react"
 
-/**
- * Sign In Page â€” a tela de login inteira, em duas colunas: o formulÃ¡rio Ã  esquerda e, Ã  direita, uma foto com
- * depoimentos de clientes em vidro fosco por cima.
- *
- * - **FormulÃ¡rio**: o tÃ­tulo, a descriÃ§Ã£o, o e-mail e a senha em campos de vidro que acendem em violeta com o foco, o
- *   olho que mostra e esconde a senha, "Manter conectado", "Esqueci a senha" e o botÃ£o de entrar. Embaixo, o "Continuar
- *   com Google" e o "Criar conta".
- * - **Foto**: com heroImageSrc, a coluna da direita mostra a foto com cantos arredondados e, embaixo, atÃ© trÃªs
- *   depoimentos (um a partir de 768 px de largura, dois a partir de 1280, trÃªs a partir de 1536).
- * - **Entrada**: cada peÃ§a aparece em sequÃªncia, subindo e saindo do desfoque; a foto entra pela direita e os
- *   depoimentos por Ãºltimo. Com "reduzir movimento", tudo jÃ¡ aparece no lugar.
- *
- * As larguras sÃ£o as do prÃ³prio componente (container queries), nÃ£o as da tela: dentro de um modal ou de uma coluna,
- * ele vira uma coluna sÃ³ sem a foto, como num celular. O tema segue o sistema; theme="dark" ou "light" prende um deles.
- *
- * O Ã­cone do Google Ã© o oficial, de quatro cores; o olho Ã© o do Lucide (licenÃ§a ISC), desenhado aqui.
- *
- * Autocontido: o React Ã© o Ãºnico import. Sem Tailwind, sem bibliotecas, sem arquivo CSS.
- */
+/** Formulário de acesso com uma coluna visual opcional. */
 
 export type Testimonial = {
   avatarSrc: string
@@ -39,14 +21,14 @@ export type SignInPageProps = {
   testimonials?: Testimonial[]
   /** O envio do formulÃ¡rio. Os campos chegam pelo nome: email, password e rememberMe. */
   onSignIn?: (event: React.FormEvent<HTMLFormElement>) => void
-  onGoogleSignIn?: () => void
   onResetPassword?: () => void
   onCreateAccount?: () => void
   showRememberMe?: boolean
   submitting?: boolean
   feedback?: React.ReactNode
   footer?: React.ReactNode
-  mode?: "sign-in" | "sign-up"
+  mode?: "sign-in" | "request-access" | "activate"
+  showForm?: boolean
   /** "system" segue o sistema (o padrÃ£o); "dark" e "light" prendem um tema. */
   theme?: "system" | "dark" | "light"
   className?: string
@@ -65,17 +47,6 @@ function SignInStyles() {
     return <style {...hoist}>{SIP_CSS}</style>
   }
   return <style hidden dangerouslySetInnerHTML={{ __html: SIP_CSS }} />
-}
-
-function GoogleIcon() {
-  return (
-    <svg className="sip-google" viewBox="0 0 48 48" aria-hidden="true" focusable="false">
-      <path fill="#FFC107" d="M43.611 20.083H42V20H24v8h11.303c-1.649 4.657-6.08 8-11.303 8-6.627 0-12-5.373-12-12s5.373-12 12-12c3.059 0 5.842 1.154 7.961 3.039l5.657-5.657C34.046 6.053 29.268 4 24 4 12.955 4 4 12.955 4 24s8.955 20 20 20 20-8.955 20-20c0-1.341-.138-2.65-.389-3.917z" />
-      <path fill="#FF3D00" d="M6.306 14.691l6.571 4.819C14.655 15.108 18.961 12 24 12c3.059 0 5.842 1.154 7.961 3.039l5.657-5.657C34.046 6.053 29.268 4 24 4 16.318 4 9.656 8.337 6.306 14.691z" />
-      <path fill="#4CAF50" d="M24 44c5.166 0 9.86-1.977 13.409-5.192l-6.19-5.238C29.211 35.091 26.715 36 24 36c-5.202 0-9.619-3.317-11.283-7.946l-6.522 5.025C9.505 39.556 16.227 44 24 44z" />
-      <path fill="#1976D2" d="M43.611 20.083H42V20H24v8h11.303c-.792 2.237-2.231 4.166-4.087 5.571l.003-.002 6.19 5.238C36.971 39.205 44 34 44 24c0-1.341-.138-2.65-.389-3.917z" />
-    </svg>
-  )
 }
 
 function EyeIcon({ off }: { off: boolean }) {
@@ -165,7 +136,6 @@ export function SignInPage({
   heroContent,
   testimonials = [],
   onSignIn,
-  onGoogleSignIn,
   onResetPassword,
   onCreateAccount,
   showRememberMe = false,
@@ -173,11 +143,14 @@ export function SignInPage({
   feedback,
   footer,
   mode = "sign-in",
+  showForm = true,
   theme = "system",
   className,
 }: SignInPageProps) {
   const id = React.useId()
-  const signingUp = mode === "sign-up"
+  const solicitandoAcesso = mode === "request-access"
+  const ativando = mode === "activate"
+  const acao = solicitandoAcesso ? "Solicitar acesso" : ativando ? "Definir senha" : "Entrar"
 
   return (
     <div className={"sip" + (className ? " " + className : "")} data-theme={theme}>
@@ -193,16 +166,16 @@ export function SignInPage({
             </p>
 
             {feedback}
-            <form className="sip-form" onSubmit={onSignIn} aria-busy={submitting}>
-              {signingUp && (
+            {showForm && <form className="sip-form" onSubmit={onSignIn} aria-busy={submitting}>
+              {solicitandoAcesso && (
                 <div className="sip-in" style={step(3)}>
                   <label className="sip-label" htmlFor={id + "-name"}>Nome completo</label>
                   <div className="sip-field">
-                    <input id={id + "-name"} className="sip-input" name="name" autoComplete="name" placeholder="Digite seu nome" required />
+                    <input id={id + "-name"} className="sip-input" name="name" autoComplete="name" placeholder="Digite seu nome" minLength={2} maxLength={120} required />
                   </div>
                 </div>
               )}
-              <div className="sip-in" style={step(3)}>
+              {!ativando && <div className="sip-in" style={step(3)}>
                 <label className="sip-label" htmlFor={id + "-email"}>
                   E-mail
                 </label>
@@ -213,22 +186,23 @@ export function SignInPage({
                     name="email"
                     type="email"
                     autoComplete="email"
+                    maxLength={254}
                     placeholder="Digite seu e-mail"
                     required
                   />
                 </div>
-              </div>
+              </div>}
 
-              <div className="sip-in" style={step(4)}>
+              {!solicitandoAcesso && <div className="sip-in" style={step(4)}>
                 <PasswordField
                   id={id + "-password"}
                   name="password"
                   label="Senha"
                   placeholder="Digite sua senha"
-                  autoComplete={signingUp ? "new-password" : "current-password"}
+                  autoComplete={ativando ? "new-password" : "current-password"}
                 />
-              </div>
-              {signingUp && (
+              </div>}
+              {ativando && (
                 <div className="sip-in" style={step(5)}>
                   <PasswordField
                     id={id + "-password-confirmation"}
@@ -258,21 +232,9 @@ export function SignInPage({
               </div>}
 
               <button type="submit" className="sip-submit sip-in" style={step(6)} disabled={submitting}>
-                {signingUp ? "Criar conta" : submitting ? "Entrandoâ€¦" : "Entrar"}
+                {submitting ? "Aguarde…" : acao}
               </button>
-            </form>
-
-            {onGoogleSignIn && <>
-            <div className="sip-divider sip-in" style={step(7)}>
-              <span className="sip-divider__line" />
-              <span className="sip-divider__text">Ou continue com</span>
-            </div>
-
-            <button type="button" className="sip-google-btn sip-in" style={step(8)} onClick={onGoogleSignIn}>
-              <GoogleIcon />
-              Continuar com Google
-            </button>
-            </>}
+            </form>}
 
             {onCreateAccount && <p className="sip-signup sip-in" style={step(9)}>
               Novo por aqui?{" "}
@@ -497,8 +459,7 @@ const SIP_CSS = `
 .sip-link:hover { text-decoration: underline; }
 .sip-link:focus-visible { outline: 2px solid var(--sip-focus); outline-offset: 2px; border-radius: 4px; }
 
-.sip-submit,
-.sip-google-btn {
+.sip-submit {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -519,16 +480,7 @@ const SIP_CSS = `
 }
 .sip-submit { border: 0; background: var(--sip-primary); color: var(--sip-primary-fg); }
 .sip-submit:hover { background: var(--sip-primary-hover); }
-.sip-google-btn { border: 1px solid var(--sip-border); background: transparent; color: var(--sip-fg); }
-.sip-google-btn:hover { background: var(--sip-hover); }
-.sip-submit:focus-visible,
-.sip-google-btn:focus-visible { outline: 2px solid var(--sip-focus); outline-offset: 2px; }
-.sip-google { display: block; flex-shrink: 0; width: 20px; height: 20px; }
-
-/* "Ou continue com" no meio de um fio: o fundo do texto Ã© o da pÃ¡gina */
-.sip-divider { position: relative; display: flex; align-items: center; justify-content: center; }
-.sip-divider__line { width: 100%; border-top: 1px solid var(--sip-border); }
-.sip-divider__text { position: absolute; padding: 0 16px; background: var(--sip-bg); color: var(--sip-muted); font-size: 14px; line-height: 20px; }
+.sip-submit:focus-visible { outline: 2px solid var(--sip-focus); outline-offset: 2px; }
 
 .sip-signup { margin: 0; text-align: center; font-size: 14px; line-height: 20px; color: var(--sip-muted); }
 .sip-feedback { margin: 0; font-size: 14px; line-height: 20px; text-align: center; color: var(--sip-muted); }

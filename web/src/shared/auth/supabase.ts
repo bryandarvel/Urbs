@@ -19,3 +19,15 @@ export function exigirSupabase(): SupabaseClient {
   }
   return supabase;
 }
+
+export function criarClienteDeConvite(): SupabaseClient {
+  exigirSupabase();
+  return createClient(url, chavePublicavel, {
+    auth: {
+      storageKey: "urbs-ativacao-convite",
+      persistSession: false,
+      autoRefreshToken: false,
+      detectSessionInUrl: false,
+    },
+  });
+}

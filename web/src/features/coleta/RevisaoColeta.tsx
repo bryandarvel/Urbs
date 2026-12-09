@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode, type RefObject } from "react";
 import { formatarHorario } from "../../shared/horario";
 import { Dialogo } from "../../shared/ui/Dialogo";
+import { PastaArquivos } from "../../shared/ui/PastaArquivos";
 import type { CapturaPendente } from "./filaCapturas";
 import { IconeColeta } from "./IconeColeta";
 
@@ -52,12 +53,21 @@ export function RevisaoColeta({ pendentes, ocupada, podeEnviar, fechar, pasta, r
   enviar: () => void;
   status: ReactNode;
 }) {
+  const [aberta, setAberta] = useState(false);
   return (
     <Dialogo className="campo-dialogo-revisao" titulo={`Capturas para enviar · ${pendentes.length}`} fechar={fechar} folha retornarFoco={pasta}>
       <div className="campo-revisao-lista">
-        {pendentes.length ? <ul>
-          {pendentes.map((captura) => <LinhaPendente key={captura.chaveEnvio} captura={captura} bloquear={ocupada} remover={remover} />)}
-        </ul> : <p>Nenhuma captura pendente.</p>}
+        <PastaArquivos titulo="Fotos neste aparelho"
+          resumo={pendentes.length === 1 ? "1 foto aguardando envio" : `${pendentes.length} fotos aguardando envio`}
+          aberta={aberta} alternar={() => setAberta((valor) => !valor)}
+          arquivos={pendentes.slice(-3).map(({ chaveEnvio, imagem }) => ({
+            id: chaveEnvio,
+            previa: <MiniaturaPasta imagem={imagem} nova={false} />,
+          }))}>
+          {pendentes.length ? <ul>
+            {pendentes.map((captura) => <LinhaPendente key={captura.chaveEnvio} captura={captura} bloquear={ocupada} remover={remover} />)}
+          </ul> : <p>Nenhuma captura pendente.</p>}
+        </PastaArquivos>
       </div>
       <footer className="campo-revisao-acoes">
         {status}

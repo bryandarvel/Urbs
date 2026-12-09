@@ -6,11 +6,17 @@ import sqlalchemy as sa
 from sqlalchemy.engine import Engine
 from sqlalchemy.exc import SQLAlchemyError
 
-from backend.app.analise.infrastructure.tabelas import resultados
+from backend.app.analise.infrastructure.tabelas import resultados, tentativas
 from backend.app.coleta.application.capturas import FalhaPersistencia
 from backend.app.coleta.infrastructure.postgres import capturas, utc
 
 Categoria = Literal["buraco", "descarte_irregular"]
+EstadoProcessamento = Literal["aguardando", "em_analise", "falha"]
+ESTADOS_PROCESSAMENTO: tuple[EstadoProcessamento, ...] = (
+    "aguardando",
+    "em_analise",
+    "falha",
+)
 
 # Projeção compartilhada. A Pessoa B publica o resultado vigente nesta tabela.
 
@@ -118,6 +124,73 @@ class ConsultasSQL:
             },
             "capturas_simuladas": linha.simuladas,
         }
+
+    def processamento(self) -> dict:
+        historico = tentativas.alias()
+        ultima = (
+            sa.select(sa.func.max(historico.c.numero))
+            .where(historico.c.captura_id == capturas.c.id)
+            .correlate(capturas)
+            .scalar_subquery()
+        )
+        estado = sa.case(
+            (tentativas.c.estado == "falha", "falha"),
+            (
+                sa.and_(
+                    tentativas.c.estado == "em_execucao",
+                    tentativas.c.expira_em > sa.func.current_timestamp(),
+                ),
+                "em_analise",
+            ),
+            else_="aguardando",
+        ).label("estado")
+        fila = (
+            sa.select(capturas.c.id, capturas.c.capturada_em, estado)
+            .select_from(
+                capturas.outerjoin(
+                    tentativas,
+                    sa.and_(
+                        tentativas.c.captura_id == capturas.c.id,
+                        tentativas.c.numero == ultima,
+                    ),
+                )
+            )
+            .where(
+                capturas.c.disponivel_em.is_not(None),
+                sa.or_(
+                    tentativas.c.numero.is_(None), tentativas.c.estado != "concluida"
+                ),
+            )
+            .subquery()
+        )
+        ordem = (fila.c.capturada_em.desc(), fila.c.id)
+        por_estado = sa.select(
+            fila,
+            sa.func.count().over(partition_by=fila.c.estado).label("total"),
+            sa.func.row_number()
+            .over(partition_by=fila.c.estado, order_by=ordem)
+            .label("posicao"),
+        ).subquery()
+        stmt = (
+            sa.select(por_estado)
+            .where(por_estado.c.posicao <= 5)
+            .order_by(por_estado.c.estado, por_estado.c.posicao)
+        )
+        try:
+            with self.engine.connect() as conexao:
+                linhas = conexao.execute(stmt).all()
+        except SQLAlchemyError as erro:
+            raise FalhaPersistencia from erro
+        grupos = {
+            estado: {"total": 0, "recentes": []} for estado in ESTADOS_PROCESSAMENTO
+        }
+        for linha in linhas:
+            grupo = grupos[linha.estado]
+            grupo["total"] = linha.total
+            grupo["recentes"].append(
+                {"captura_id": linha.id, "capturada_em": utc(linha.capturada_em)}
+            )
+        return grupos
 
     @staticmethod
     def _com_indicios() -> tuple:

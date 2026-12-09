@@ -1,53 +1,58 @@
 import { useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
-import { SignInPage, signInHeroImage } from "../../components/ui/sign-in-page";
+import { GloboUrbs } from "../../components/GloboUrbs";
+import { SignInPage } from "../../components/ui/sign-in-page";
+import { api, dadosSimulados } from "../../shared/api/client";
 import { UrbsLogo } from "../../shared/ui/UrbsLogo";
 
 export function CadastroPage() {
-  const [resultado, setResultado] = useState<"senhas-diferentes" | "previa" | null>(null);
+  const [estado, setEstado] = useState<"inicial" | "enviando" | "sucesso" | "erro">("inicial");
 
-  function aoEnviar(evento: FormEvent<HTMLFormElement>) {
+  async function aoEnviar(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();
-    const formulario = evento.currentTarget;
-    const dados = new FormData(formulario);
-
-    if (dados.get("password") !== dados.get("passwordConfirmation")) {
-      setResultado("senhas-diferentes");
-      return;
+    if (estado === "enviando") return;
+    const dados = new FormData(evento.currentTarget);
+    const nome = String(dados.get("name")).trim();
+    const email = String(dados.get("email")).trim();
+    setEstado("enviando");
+    try {
+      await api.solicitarAcesso(nome, email);
+      setEstado("sucesso");
+    } catch {
+      setEstado("erro");
     }
-
-    formulario.reset();
-    setResultado("previa");
   }
 
   return (
     <main id="conteudo">
       <SignInPage
-        mode="sign-up"
-        title="Criar conta"
-        description="Preencha seus dados para começar no Urbs."
+        mode="request-access"
+        title="Solicitar acesso"
+        description="Informe seu nome e e-mail de trabalho. Se o acesso for aprovado, você receberá um convite para definir sua senha."
         theme="dark"
-        heroImageSrc={signInHeroImage}
+        heroContent={<GloboUrbs />}
+        onSignIn={aoEnviar}
+        showForm={estado !== "sucesso"}
+        submitting={estado === "enviando"}
         feedback={
           <Link className="login-voltar" to="/">
             <UrbsLogo className="login-voltar__logo" />
             <span><strong>URBS</strong><small>Voltar ao início</small></span>
           </Link>
         }
-        onSignIn={aoEnviar}
         footer={
           <>
-            {resultado === "senhas-diferentes" && (
-              <p className="sip-feedback" role="alert">As senhas precisam ser iguais.</p>
+            {estado === "erro" && (
+              <p className="sip-feedback" role="alert">Não foi possível enviar. Confira seu nome e e-mail e tente novamente.</p>
             )}
-            {resultado === "previa" && (
+            {estado === "sucesso" && (
               <p className="sip-feedback" role="status">
-                Prévia concluída. A criação de contas será ativada na etapa de integração.
+                {dadosSimulados
+                  ? "Solicitação simulada. A demonstração não envia convites."
+                  : "Solicitação recebida. A equipe vai revisar seu acesso e enviar o convite se ele for aprovado."}
               </p>
             )}
-            <p className="sip-signup">
-              Já tem conta? <Link className="sip-link" to="/login">Voltar ao login</Link>
-            </p>
+            <p className="sip-signup"><Link className="sip-link" to="/login">Voltar ao login</Link></p>
           </>
         }
       />

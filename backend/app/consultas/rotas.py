@@ -28,6 +28,22 @@ class Indicadores(BaseModel):
     capturas_simuladas: int
 
 
+class CapturaEmProcessamento(BaseModel):
+    captura_id: UUID
+    capturada_em: datetime
+
+
+class GrupoProcessamento(BaseModel):
+    total: int
+    recentes: list[CapturaEmProcessamento]
+
+
+class Processamento(BaseModel):
+    aguardando: GrupoProcessamento
+    em_analise: GrupoProcessamento
+    falha: GrupoProcessamento
+
+
 @router.get("/mapa", response_model=list[Ponto])
 def mapa(request: Request, categoria: Categoria | None = None) -> list[dict]:
     consultas: ConsultasSQL = request.app.state.consultas
@@ -38,3 +54,9 @@ def mapa(request: Request, categoria: Categoria | None = None) -> list[dict]:
 def indicadores(request: Request) -> dict:
     consultas: ConsultasSQL = request.app.state.consultas
     return consultas.indicadores()
+
+
+@router.get("/processamento", response_model=Processamento)
+def processamento(request: Request) -> dict:
+    consultas: ConsultasSQL = request.app.state.consultas
+    return consultas.processamento()

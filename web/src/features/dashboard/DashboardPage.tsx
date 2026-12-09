@@ -11,6 +11,7 @@ import { CapturaRegistro } from "../capturas/CapturaPage";
 import { agregar, contar, type AreaMapa } from "./agregar";
 import { CapturasPorDia } from "./CapturasPorDia";
 import { formaCategoria, MapaConsulta, SimboloMapa } from "./MapaConsulta";
+import { PastaProcessamento } from "./PastaProcessamento";
 import "./dashboard.css";
 
 const opcoes = [
@@ -122,7 +123,7 @@ export function DashboardPage() {
         fechar();
       }
     }}>
-      <header className="levantamento-cabecalho">
+      <header className="levantamento-cabecalho" id="visao-geral" tabIndex={-1}>
         <h1 id="levantamento-titulo">Levantamento urbano</h1>
         {dadosSimulados && <span>Dados simulados</span>}
         {!dadosSimulados && visiveis.some(({ origem }) => origem === "simulada") && <span>Inclui análises simuladas</span>}
@@ -226,6 +227,7 @@ export function DashboardPage() {
       </div>
 
       <CapturasPorDia dias={porDia} inicio={inicio} fim={fim} />
+      <PastaProcessamento />
     </section>
   );
 }

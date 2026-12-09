@@ -6,6 +6,7 @@ import type {
   Indicadores,
   Perfil,
   PontoMapa,
+  Processamento,
   Sessao,
   UploadCaptura,
   UploadCapturaResposta,
@@ -14,6 +15,7 @@ import type {
 type Registro = CapturaDetalhe & {
   imagemUrl: string;
   coletorId: string;
+  emAnalise?: boolean;
 };
 
 const contas: Record<string, { senha: string; id: string; perfil: Perfil }> = {
@@ -33,6 +35,7 @@ const registros: Registro[] = [
   registro("cap-104", "com_indicios", "presente", "presente", -25.444, -49.28),
   registro("cap-105", "com_indicios", "presente", "ausente", -25.4295, -49.2735),
   registro("cap-106", "com_indicios", "presente", "presente", -25.4375, -49.262),
+  { ...registro("cap-107", "pendente", null, null, -25.431, -49.264), emAnalise: true },
 ];
 
 function registro(
@@ -92,7 +95,7 @@ function obterRegistro(capturaId: string): Registro {
 }
 
 function detalhe(atual: Registro): CapturaDetalhe {
-  const { imagemUrl: _imagemUrl, coletorId: _coletorId, ...dados } = atual;
+  const { imagemUrl: _imagemUrl, coletorId: _coletorId, emAnalise: _emAnalise, ...dados } = atual;
   return { ...dados, simulado: true };
 }
 
@@ -185,6 +188,23 @@ export const apiSimulada = {
         descarte_irregular: pontos.filter((ponto) => ponto.categorias.includes("descarte_irregular")).length,
       },
       capturasSimuladas: pontos.filter((ponto) => ponto.origem === "simulada").length,
+    };
+  },
+
+  async obterProcessamento(): Promise<Processamento> {
+    exigir("consulta");
+    const grupo = (filtro: (registro: Registro) => boolean) => {
+      const itens = registros.filter(filtro).sort((a, b) =>
+        Date.parse(b.capturadoEm) - Date.parse(a.capturadoEm) || a.capturaId.localeCompare(b.capturaId));
+      return {
+        total: itens.length,
+        recentes: itens.slice(0, 5).map(({ capturaId, capturadoEm }) => ({ capturaId, capturadoEm })),
+      };
+    };
+    return {
+      aguardando: grupo((item) => item.estadoAnalise === "pendente" && !item.emAnalise),
+      em_analise: grupo((item) => item.emAnalise === true),
+      falha: grupo((item) => item.estadoAnalise === "falha"),
     };
   },
 };

@@ -64,6 +64,13 @@ export type Indicadores = {
   capturasSimuladas: number;
 };
 
+export type EstadoProcessamento = "aguardando" | "em_analise" | "falha";
+
+export type Processamento = Record<EstadoProcessamento, {
+  total: number;
+  recentes: Pick<CapturaDetalhe, "capturaId" | "capturadoEm">[];
+}>;
+
 export type FiltroCategoria = Categoria | "todas";
 
 export type ErroApi =

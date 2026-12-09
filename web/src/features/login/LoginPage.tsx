@@ -12,7 +12,6 @@ export function LoginPage() {
   const { entrar, aviso, limparAviso } = useSessao();
   const [erro, setErro] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
-  const [googleSelecionado, setGoogleSelecionado] = useState(false);
 
   async function aoEnviar(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();
@@ -46,19 +45,11 @@ export function LoginPage() {
         theme="dark"
         heroContent={<GloboUrbs />}
         onSignIn={aoEnviar}
-        onGoogleSignIn={() => setGoogleSelecionado(true)}
         submitting={enviando}
         footer={
-          <>
-            {googleSelecionado && (
-              <p className="sip-feedback" role="status">
-                Prévia do login com Google. A conexão com o Google será ativada na etapa de integração.
-              </p>
-            )}
-            <p className="sip-signup">
-              Novo por aqui? <Link className="sip-link" to="/cadastro">Criar conta</Link>
-            </p>
-          </>
+          <p className="sip-signup">
+            Novo por aqui? <Link className="sip-link" to="/cadastro">Solicitar acesso</Link>
+          </p>
         }
         feedback={
           <div>
