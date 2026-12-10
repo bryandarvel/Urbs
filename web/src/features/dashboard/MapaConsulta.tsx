@@ -4,19 +4,25 @@ import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import type { Categoria, PontoMapa } from "../../shared/contracts/urbs";
 import { formatarHorario } from "../../shared/horario";
-import { textoCategorias } from "../../shared/rotulos";
+import { rotuloCaptura, textoCategorias } from "../../shared/rotulos";
 import type { AreaMapa } from "./agregar";
 
 const centro: [number, number] = [-25.43, -49.27];
 const controles = { animate: false, padding: L.point(44, 44) };
 
-export function formaCategoria(categorias: Categoria[]): string {
+type FormaMapa = "buraco" | "descarte" | "ambos" | "total";
+
+export function formaCategoria(categorias: Categoria[]): FormaMapa {
   return categorias.includes("buraco") && categorias.includes("descarte_irregular")
     ? "ambos" : categorias.includes("buraco") ? "buraco" : "descarte";
 }
 
-export function SimboloMapa({ forma }: { forma: string }) {
-  return <span className={`levantamento-simbolo levantamento-simbolo--${forma}`} aria-hidden="true" />;
+function classeSimbolo(forma: FormaMapa) {
+  return `levantamento-simbolo levantamento-simbolo--${forma}`;
+}
+
+export function SimboloMapa({ forma }: { forma: FormaMapa }) {
+  return <span className={classeSimbolo(forma)} aria-hidden="true" />;
 }
 
 function enquadrar(mapa: L.Map, pontos: PontoMapa[]) {
@@ -53,13 +59,16 @@ function Pino({ ponto, ativo, abrir }: {
 }) {
   const ref = useRef<L.Marker>(null);
   const forma = formaCategoria(ponto.categorias);
-  const titulo = `${ponto.capturaId}: ${textoCategorias(ponto.categorias)}`;
-  const icone = useMemo(() => L.divIcon({
-    className: "levantamento-pino",
-    html: `<span class="levantamento-simbolo levantamento-simbolo--${forma}" aria-hidden="true"></span><span class="levantamento-pino-marca" aria-hidden="true">✓</span>`,
-    iconSize: [44, 44],
-    iconAnchor: [22, 22],
-  }), [forma]);
+  const titulo = `${rotuloCaptura(ponto.capturaId)}: ${textoCategorias(ponto.categorias)}`;
+  const icone = useMemo(() => {
+    const largura = forma === "ambos" ? 62 : 44;
+    return L.divIcon({
+      className: "levantamento-pino",
+      html: `<span class="${classeSimbolo(forma)}" aria-hidden="true"></span><span class="levantamento-pino-marca" aria-hidden="true">✓</span>`,
+      iconSize: [largura, 44],
+      iconAnchor: [largura / 2, 22],
+    });
+  }, [forma]);
 
   useEffect(() => {
     const elemento = ref.current?.getElement();

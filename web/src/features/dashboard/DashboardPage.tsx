@@ -5,7 +5,7 @@ import { ehErroApi } from "../../shared/contracts/urbs";
 import { api, dadosSimulados } from "../../shared/api/client";
 import { useSessao } from "../../shared/auth/sessao";
 import { formatarHorario } from "../../shared/horario";
-import { textoCategorias } from "../../shared/rotulos";
+import { rotuloCaptura, textoCategorias } from "../../shared/rotulos";
 import { Estado } from "../../shared/ui/Estado";
 import { CapturaRegistro } from "../capturas/CapturaPage";
 import { agregar, contar, type AreaMapa } from "./agregar";
@@ -202,7 +202,7 @@ export function DashboardPage() {
                     onClick={(evento) => abrir(ponto.capturaId, evento.currentTarget)}>
                     <SimboloMapa forma={formaCategoria(ponto.categorias)} />
                     <span>
-                      <strong>{ponto.capturaId}</strong>
+                      <strong>{rotuloCaptura(ponto.capturaId)}</strong>
                       <span>{textoCategorias(ponto.categorias)}</span>
                       <time dateTime={ponto.capturadoEm}>{formatarHorario(ponto.capturadoEm)}</time>
                     </span>
