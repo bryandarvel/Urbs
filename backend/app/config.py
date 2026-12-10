@@ -20,6 +20,7 @@ class Settings(BaseSettings):
         default="capturas", pattern=r"^[a-zA-Z0-9][a-zA-Z0-9_-]*$"
     )
     frontend_origin: str | None = None
+    api_documentacao: bool = True
     analise_modo: Literal["desativada", "simulada", "modelo"] = "desativada"
     analise_cenario_simulado: Cenario = "ambas"
     visao_url: HttpUrl | None = None
