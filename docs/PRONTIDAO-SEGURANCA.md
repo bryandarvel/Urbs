@@ -1,0 +1,33 @@
+# Prontidão do Urbs
+
+## Banco e solicitação de acesso
+
+- A conferência encontrou no Supabase os 11 identificadores retornados pelo mapa do Render. O SQL da revisão `0003_solicitacoes_acesso` foi revisado antes da execução. A revisão cria uma tabela com RLS e não modifica as tabelas de capturas.
+- A revisão `0003` foi aplicada. O Render devolveu `202` em duas solicitações sintéticas com o mesmo e-mail e o banco registrou apenas uma linha. O registro sintético foi removido depois do teste. Se houver rollback da aplicação, a tabela pode permanecer. O downgrade da migração exclui a tabela e suas solicitações.
+- As contas de teste já provisionadas continuam sendo a referência para o ensaio atual. O cadastro direto estava habilitado na última leitura do Auth. Ainda faltam a alteração no painel, a conferência do template e o ensaio de um convite entregue a uma caixa autorizada.
+
+## Processamento de imagens
+
+- O repositório permite Pillow 13 e a venv foi atualizada de 12.3.0 para 13.0.0. Os testes cobrem gravação e leitura de JPEG, PNG e WebP, arquivo inválido, limites de bytes e pixels, reenvio sem duplicação e análise simulada.
+- A consulta local ao OSV encontrou avisos para Pillow 12.3.0 e retornou sem avisos para os 41 pacotes instalados após a atualização. Essa evidência se refere à venv local. Ainda falta confirmar a versão instalada no Render após a publicação. [Notas do Pillow 13](https://pillow.readthedocs.io/en/stable/releasenotes/13.0.0.html)
+
+## Banco, privilégios e piloto
+
+- A conexão do cliente inspecionada usa TLS. O bucket é privado. A raiz da Data API devolveu `401` com a chave publicável durante a auditoria. Uma resposta HTTP isolada não substitui a verificação da configuração e dos grants.
+- O consultor enxerga as capturas de toda a base. Para um piloto de uma organização, documente a entidade e as contas que podem consultar. Antes de compartilhar a mesma base entre organizações, implemente e teste o isolamento em capturas, fotos, consultas, fila e processamento.
+- A credencial de migração deve ficar em ambiente administrativo. O roteiro [permissões do runtime](sql/permissoes-runtime.sql) cria o papel de grupo sem login depois das migrações. Crie um login exclusivo para o Render sem atributos administrativos, atribua apenas `urbs_runtime` e defina a senha pelo fluxo seguro do provedor. Teste o login em TLS e os quatro fluxos de escrita e leitura antes de trocar `DATABASE_URL` no Render. Mantenha a conexão administrativa exclusivamente no ambiente de migração. Em caso de falha na troca, restaure a configuração anterior do Render e confira o health e uma consulta autenticada.
+- Em PostgreSQL 18 descartável, reapliquei o roteiro e executei solicitação, coleta, análise simulada e consulta com o papel restrito. O banco bloqueou criação de tabela, exclusão de captura e leituras administrativas. A troca da credencial do Render segue pendente.
+- A rota pública aceita até 10 solicitações por cliente e 100 no processo em uma janela de 60 segundos. O excesso recebe `429` e `Retry-After`. A aplicação usa o endereço entregue pelo servidor ASGI. Confirme a cadeia de proxies no Render. Se houver várias instâncias, migre o contador para um armazenamento compartilhado. O cadastro limita o corpo a 4 KiB. O upload limita o multipart a uma foto, cinco campos e tamanho total de 8 MiB mais 64 KiB.
+- O build local passou por globo, login demo e mapa com tiles sob a CSP em modo de bloqueio, sem violações observadas. Na configuração da Vercel a CSP está em modo de relatório. Antes de ativar o bloqueio em produção, repita com a autenticação real, a captura, a leitura de fotos e o convite.
+
+## Privacidade e operação
+
+- [Minuta de privacidade e termos](PRIVACIDADE-PILOTO.md) com textos, inventário, regras de compartilhamento e campos que dependem de aprovação do responsável. A tela de solicitação explica o uso dos dados.
+- O workflow de PR executa testes, build, auditoria de dependências e procura por segredos. Confirme a execução no primeiro PR.
+
+## Evidências que faltam
+
+- Configuração administrativa de convite e entrega de um e-mail real.
+- Versão instalada do Pillow, limites de abuso e credencial de execução no Render. Validação da CSP com login e fotos no ambiente publicado.
+- Aprovação do aviso de privacidade e dos termos, procedimento de guarda, exclusão, revisão de imagens e resposta a incidentes.
+- Verificação de acessibilidade com leitor de tela e ensaio em celular físico com câmera, GPS e reenvio após perda de conexão.
