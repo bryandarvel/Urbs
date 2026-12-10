@@ -344,6 +344,19 @@ def test_perfis_e_isolamento_da_imagem(ambiente, jpeg):
     assert cliente.get("/sessao", headers=CONSULTA).json()["perfil"] == "consulta"
 
 
+def test_documentacao_pode_ser_desativada_sem_desligar_api(ambiente):
+    _, _, supabase, settings = ambiente
+    app = criar_app(
+        settings.model_copy(update={"api_documentacao": False}),
+        transporte=httpx.MockTransport(supabase),
+    )
+    with TestClient(app) as cliente:
+        for rota in ("/docs", "/redoc", "/openapi.json"):
+            assert cliente.get(rota).status_code == 404
+        assert cliente.get("/health").status_code == 200
+        assert cliente.get("/sessao", headers=CONSULTA).status_code == 200
+
+
 def test_cors_permite_somente_a_origem_configurada(ambiente):
     cliente, _, _, _ = ambiente
     preflight = {

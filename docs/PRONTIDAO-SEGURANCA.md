@@ -23,7 +23,9 @@
 ## Privacidade e operação
 
 - [Minuta de privacidade e termos](PRIVACIDADE-PILOTO.md) com textos, inventário, regras de compartilhamento e campos que dependem de aprovação do responsável. A tela de solicitação explica o uso dos dados.
-- O workflow de PR executa testes, build, auditoria de dependências e procura por segredos. Confirme a execução no primeiro PR.
+- O workflow do PR executou testes, build, auditoria de dependências e procura por segredos. As checagens passaram na primeira revisão do PR.
+- [Operação do piloto](OPERACAO-PILOTO.md) registra responsabilidades propostas, procedimentos de revogação, incidentes, exclusão e ensaio com aparelho físico.
+- A documentação OpenAPI permanece disponível para desenvolvimento. Use `API_DOCUMENTACAO=false` no Render antes do piloto. As rotas operacionais não dependem de Swagger ou ReDoc.
 
 ## Evidências que faltam
 

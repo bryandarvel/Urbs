@@ -85,7 +85,11 @@ def criar_app(
         finally:
             engine.dispose()
 
-    app = FastAPI(title="Urbs API", lifespan=lifespan)
+    app = FastAPI(
+        title="Urbs API",
+        lifespan=lifespan,
+        openapi_url="/openapi.json" if settings.api_documentacao else None,
+    )
     app.state.limite_solicitacoes = LimiteSolicitacoes()
     if settings.frontend_origin:
         app.add_middleware(

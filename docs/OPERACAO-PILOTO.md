@@ -1,0 +1,33 @@
+# Operação do piloto do Urbs
+
+## Responsabilidades propostas para a equipe atual
+
+| Ação | Responsável |
+| --- | --- |
+| Acompanhar a API e a fila, reprocessar capturas com falha e coordenar incidentes técnicos | Pessoa A |
+| Revisar migrações, privilégios, retenção e validação de recuperação do banco | Pessoa B |
+| Revisar a integração e a qualidade da visão quando a análise real entrar no escopo | Pessoa C |
+| Conferir acessibilidade, guiar o ensaio no aparelho e registrar problemas de interface | Pessoa D |
+| Aprovar convites, revogar acesso e decidir sobre solicitações de titulares | Responsável pelo Urbs e responsável da entidade, conforme definido no piloto |
+
+## Operação e incidentes
+
+- Confira o health do Render e, com conta de consulta autorizada, veja se a fila avança. Um health positivo confirma que a API responde. Uma consulta autenticada e a leitura de uma foto sintética conferem as integrações.
+- Em uma falha isolada, anote o identificador, estado e horário e use o comando de reprocessamento do README. Deixe o resultado marcado como simulado enquanto o ambiente usar o simulador.
+- Para desligar uma conta, remova seu perfil autorizado em `app_metadata.urbs_perfil` e revogue suas sessões no Auth. Confirme com a conta de ensaio que sessões antigas deixam de abrir as rotas protegidas.
+- Em suspeita de exposição, restrinja a fonte do acesso, preserve os registros técnicos necessários e informe o responsável pelo tratamento. Registre o momento da ciência, os possíveis dados afetados e as ações já feitas. O responsável pelo tratamento avalia e coordena eventual comunicação com titulares e ANPD. [Comunicação de incidentes da ANPD](https://www.gov.br/anpd/pt-br/canais_atendimento/agente-de-tratamento/comunicado-de-incidente-de-seguranca-cis)
+
+## Exclusão de dados mediante autorização
+
+1. Confirme o alcance do pedido, as autorizações e se a guarda ainda é exigida. Identifique os registros pelo ID da captura ou pelo e-mail do pedido. Use o ambiente administrativo com acesso restrito.
+2. Para uma captura, coordene a janela de manutenção com a equipe de coleta. Suspenda o reenvio da captura durante o procedimento. Marque a captura como indisponível para interromper consultas e novas tentativas, e aguarde a execução em andamento terminar. Localize o objeto privado pela chave da captura e remova-o pelo Storage. Confirme que não está mais disponível.
+3. Em uma transação administrativa, remova o resultado atual antes das tentativas, depois a captura. Essa ordem respeita os vínculos do banco. Se a remoção do objeto falhar, mantenha a captura indisponível e trate a falha. Se a remoção no banco falhar depois de apagar o objeto, mantenha a captura indisponível até concluir a limpeza.
+4. Exclua uma solicitação de acesso encerrada conforme o prazo aprovado. Se houver uma conta vinculada, avalie e trate a revogação ou exclusão da conta separadamente. Documente a expiração dos backups com o responsável pelo ambiente.
+5. Registre quem autorizou e executou, o horário, o alcance e o resultado, sem replicar foto, credenciais ou dados desnecessários no chamado.
+
+## Ensaio em celular físico
+
+1. Use a URL HTTPS do ambiente e uma conta de coletor de teste. Fotografe um local autorizado sem pessoas ou placas, permita câmera e localização e confirme se a captura tem hora e posição coerentes.
+2. Salve pelo menos duas fotos na fila. Ative o modo avião, tente enviar e confira se as fotos continuam na fila.
+3. Reconecte, reabra a página e envie o lote. Confira mensagens de estado, acessibilidade do fluxo por toque e, com a conta de consulta no computador, a existência de um único registro por foto e a origem simulada.
+4. Anote navegador, aparelho, horário e resultado. Faça também um percurso com teclado, um com leitor de tela e um com zoom de 200%, incluindo envio inválido, fila e leitura das ocorrências pela lista.
