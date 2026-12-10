@@ -5,6 +5,8 @@
 - A conferência encontrou no Supabase os 11 identificadores retornados pelo mapa do Render. O SQL da revisão `0003_solicitacoes_acesso` foi revisado antes da execução. A revisão cria uma tabela com RLS e não modifica as tabelas de capturas.
 - A revisão `0003` foi aplicada. O Render devolveu `202` em duas solicitações sintéticas com o mesmo e-mail e o banco registrou apenas uma linha. O registro sintético foi removido depois do teste. Se houver rollback da aplicação, a tabela pode permanecer. O downgrade da migração exclui a tabela e suas solicitações.
 - As contas de teste já provisionadas continuam sendo a referência para o ensaio atual. O cadastro direto estava habilitado na última leitura do Auth. Ainda faltam a alteração no painel, a conferência do template e o ensaio de um convite entregue a uma caixa autorizada.
+- No Supabase vinculado ao Render, gerei um convite sintético sem envio de e-mail. A primeira verificação retornou `200` e a segunda, com o mesmo token, `403`. A conta definiu senha e fez login, mas recebeu `403` do Render por falta de perfil. A conta temporária foi removida. [Geração de convites](https://supabase.com/docs/reference/javascript/auth-admin-generatelink)
+- No Render publicado, `/sessao` respondeu `401` sem token e `403` para a conta temporária sem perfil. Com o mesmo token, a sessão passou a responder `200` após atribuir o perfil de coletor e voltou a responder `403` após revogá-lo. O acesso a `/dashboard/processamento` também foi negado. A conta temporária foi removida ao fim do ensaio.
 
 ## Processamento de imagens
 
