@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { MapContainer, Marker, Rectangle, ScaleControl, TileLayer, Tooltip, useMap } from "react-leaflet";
+import { MapContainer, Marker, Rectangle, ScaleControl, TileLayer, Tooltip, ZoomControl, useMap } from "react-leaflet";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import type { Categoria, PontoMapa } from "../../shared/contracts/urbs";
@@ -147,7 +147,7 @@ export function MapaConsulta({ pontos, universo, selecionado, area, aplicarArea,
         </div>
       </header>
       <div className="levantamento-mapa-corpo">
-        <MapContainer ref={mapa} center={centro} zoom={12} scrollWheelZoom={false}>
+        <MapContainer ref={mapa} center={centro} zoom={12} scrollWheelZoom={false} zoomControl={false}>
           <TileLayer
             attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
             url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
@@ -158,6 +158,7 @@ export function MapaConsulta({ pontos, universo, selecionado, area, aplicarArea,
             }}
           />
           <ScaleControl position="bottomleft" imperial={false} />
+          <ZoomControl position="topleft" zoomInTitle="Ampliar mapa (+)" zoomOutTitle="Reduzir mapa (−)" />
           <VistaMapa universo={universo} />
           {area && <Rectangle
             bounds={[[area.sul, area.oeste], [area.norte, area.leste]]}

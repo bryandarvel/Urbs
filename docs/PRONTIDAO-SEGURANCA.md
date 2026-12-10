@@ -23,6 +23,9 @@
 ## Privacidade e operação
 
 - [Minuta de privacidade e termos](PRIVACIDADE-PILOTO.md) com textos, inventário, regras de compartilhamento e campos que dependem de aprovação do responsável. A tela de solicitação explica o uso dos dados.
+- Auditoria com axe e Edge no build local em 390 e 1440 px, cobrindo landing, login, cadastro, coleta e consulta com dados simulados. Aumentei o botão de mostrar senha para 44 px e localizei os controles de zoom do mapa. A nova varredura não retornou violações automáticas nas regras A/AA selecionadas. Áreas sobre imagens e gradientes e os controles de zoom receberam indicações de revisão manual. O cadastro também foi testado por teclado a 320 px.
+- Conferi o contraste de cores sólidas da interface. Texto secundário no azul mais claro do rodapé teve relação de 7,88:1, e o texto principal sobre o carvão teve 15,28:1. Fundos variáveis do globo e do mapa ainda precisam de verificação visual em estados diferentes.
+- Em celular emulado com câmera e GPS sintéticos, três fotos entraram na fila, uma foi removida, o envio sem conexão preservou as duas restantes e o reenvio esvaziou a fila após a confirmação simulada. O ensaio em aparelho físico permanece pendente.
 - O workflow do PR executou testes, build, auditoria de dependências e procura por segredos. As checagens passaram na primeira revisão do PR.
 - [Operação do piloto](OPERACAO-PILOTO.md) registra responsabilidades propostas, procedimentos de revogação, incidentes, exclusão e ensaio com aparelho físico.
 - A documentação OpenAPI permanece disponível para desenvolvimento. Use `API_DOCUMENTACAO=false` no Render antes do piloto. As rotas operacionais não dependem de Swagger ou ReDoc.

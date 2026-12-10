@@ -33,6 +33,16 @@ Usamos seu nome e e-mail para avaliar a solicitação e enviar o convite se o ac
 3. Documente a região, as contas e os destinatários autorizados para o piloto. Antes de habilitar outra organização na mesma base, verifique o isolamento em todas as consultas e na leitura de imagens.
 4. Mantenha o crédito do OpenStreetMap. Registre a fonte e a licença dos demais assets, inclusive a textura do globo e o material de demonstração, antes da publicação externa.
 
+### Inventário dos materiais em uso
+
+| Material | Fonte e situação |
+| --- | --- |
+| Mapa de fundo do dashboard | Tiles do OpenStreetMap, com crédito e link no mapa. A aplicação solicita os tiles do recorte exibido. O serviço tem disponibilidade por melhor esforço e não permite pré-carregamento em massa nem uso offline. |
+| Foto de fundo da prévia de login | Arquivo hospedado em `images.unsplash.com`, usado só na rota de demonstração do login. Confirmar a página e a autoria da foto antes de reutilizar fora dessa prévia. [Licença do Unsplash](https://unsplash.com/license) |
+| Marca Urbs e pictogramas do dashboard | Marca fornecida ao projeto e pictogramas desenhados para o Urbs. Registrar a autorização da marca junto dos materiais de identidade. |
+| Texturas `terra.jpg` e `terra-relevo.png` | Arquivos locais utilizados na landing e no globo do login. A origem e a licença não estão documentadas no repositório. Confirmar a procedência com quem forneceu os assets ou substituí-los por materiais de licença verificada antes do piloto. |
+| Fotos de rua | Conteúdo enviado pela equipe de campo. Aplicam-se as regras de captura, guarda, acesso e revisão acima. |
+
 ## Termos de uso propostos para o piloto
 
 O acesso é individual e concedido por convite para a finalidade do levantamento. A pessoa coletora registra apenas ocorrências ligadas ao trabalho autorizado. A pessoa consultora usa os resultados para orientar a triagem e confere as evidências antes de tomar decisões. Na demonstração, resultados simulados são identificados na interface.
