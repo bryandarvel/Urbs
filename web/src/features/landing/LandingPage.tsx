@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, type CSSProperties } from "react";
 import { Link } from "react-router-dom";
 import { UrbsLogo } from "../../shared/ui/UrbsLogo";
+import { MarcaPontilhada } from "./MarcaPontilhada";
 import { pitch } from "./pitch";
 import "./pitch.css";
 
@@ -63,7 +64,7 @@ export function LandingPage() {
   }, []);
 
   return (
-    <div ref={pagina} className="pitch-page">
+    <div ref={pagina} className="pitch-page" id="inicio">
       <a className="pular pitch-pular" href="#conteudo">Pular para o conteúdo</a>
       <header className="pitch-cabecalho">
         <div className="pitch-largura pitch-nav">
@@ -128,9 +129,38 @@ export function LandingPage() {
         </section>
       </main>
 
-      <footer className="pitch-rodape pitch-largura">
-        <strong>Urbs</strong>
-        <a href="#conteudo">Voltar ao início <span aria-hidden="true">↑</span></a>
+      <footer className="pitch-rodape pitch-largura" id="rodape">
+        <div className="pitch-rodape__principal">
+          <div className="pitch-rodape__apresentacao">
+            <div className="pitch-marca pitch-rodape__marca">
+              <UrbsLogo className="pitch-marca__logo" />
+              <strong>Urbs</strong>
+            </div>
+            <p>O Urbs reúne fotos geolocalizadas e indícios de ocorrências para orientar a manutenção urbana.</p>
+          </div>
+          <nav className="pitch-rodape__nav" aria-label="Navegação do rodapé">
+            <div>
+              <h2>Produto</h2>
+              <ul>
+                <li><a className="pitch-rodape__link" href="#como-funciona">Como funciona</a></li>
+              </ul>
+            </div>
+            <div>
+              <h2>Acesso</h2>
+              <ul>
+                <li><Link className="pitch-rodape__link" to="/login">Entrar</Link></li>
+                <li><Link className="pitch-botao pitch-rodape__acao" to="/cadastro">Solicitar acesso</Link></li>
+              </ul>
+            </div>
+          </nav>
+        </div>
+        <div className="pitch-rodape__base">
+          <small>© {new Date().getFullYear()} Urbs</small>
+          <a className="pitch-rodape__link pitch-rodape__voltar" href="#inicio">
+            Voltar ao início <span aria-hidden="true">↑</span>
+          </a>
+        </div>
+        <MarcaPontilhada />
       </footer>
     </div>
   );
