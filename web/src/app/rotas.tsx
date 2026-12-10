@@ -70,11 +70,28 @@ function Moldura({ children }: { children: ReactNode }) {
   if (perfil === "consulta" && pathname.replace(/\/$/, "").toLowerCase() === "/dashboard") {
     return <MolduraConsulta sair={sair}>{children}</MolduraConsulta>;
   }
+  const emColeta = perfil === "coletor" && pathname.replace(/\/$/, "").toLowerCase() === "/coleta";
 
   return (
     <div className="moldura">
       <a className="pular" href="#conteudo">Pular para o conteúdo</a>
-      <header className="topo">
+      {emColeta ? (
+        <header className="campo-topo">
+          <div className="campo-topo__linha">
+            <div className="campo-topo__marca">
+              <UrbsLogo />
+              <strong>Urbs</strong>
+            </div>
+            <button className="campo-topo__sair" type="button" onClick={sair}>
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor"
+                strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M10 5H5v14h5m-1-7h11m-4-4 4 4-4 4" />
+              </svg>
+              Sair
+            </button>
+          </div>
+        </header>
+      ) : <header className="topo">
         <MarcaDoTopo />
         <nav className="nav" aria-label="Principal">
           {perfil === "coletor" ? (
@@ -84,7 +101,7 @@ function Moldura({ children }: { children: ReactNode }) {
           )}
           <button className="botao-secundario" type="button" onClick={sair}>Sair</button>
         </nav>
-      </header>
+      </header>}
       <main className="conteudo" id="conteudo">{children}</main>
     </div>
   );

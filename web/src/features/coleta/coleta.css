@@ -2,9 +2,41 @@
   background: var(--fundo);
 }
 
-.moldura:has(.coleta-campo) > .topo {
+.campo-topo {
   background: var(--fundo);
+  border-bottom: 1px solid var(--linha);
+  padding-inline: clamp(.75rem, 3vw, 2rem);
 }
+
+.campo-topo__linha {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
+  max-width: 65rem;
+  min-height: 56px;
+  margin-inline: auto;
+}
+
+.campo-topo__marca,
+.campo-topo__sair { display: inline-flex; align-items: center; }
+.campo-topo__marca { gap: .45rem; }
+.campo-topo__marca .urbs-logo { width: 32px; height: 32px; }
+.campo-topo__marca strong { font-size: 1.06rem; }
+
+.campo-topo__sair {
+  flex: none;
+  gap: .35rem;
+  min-height: 44px;
+  padding: 0 .55rem;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--tinta-suave);
+  font-size: .88rem;
+  cursor: pointer;
+}
+.campo-topo__sair:is(:hover, :focus-visible, :active) { background: var(--urbs-panel); color: var(--tinta); }
 
 .coleta-campo {
   width: min(100%, 65rem);
