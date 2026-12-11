@@ -2,6 +2,8 @@ import { lazy, Suspense, useEffect, useLayoutEffect, useRef, type CSSProperties 
 import { Link } from "react-router-dom";
 import { UrbsLogo } from "../../shared/ui/UrbsLogo";
 import { MarcaPontilhada } from "./MarcaPontilhada";
+import { Demonstracao } from "./Demonstracao";
+import { Devs } from "./Devs";
 import { pitch } from "./pitch";
 import "./pitch.css";
 
@@ -72,10 +74,16 @@ export function LandingPage() {
             <UrbsLogo className="pitch-marca__logo" />
             <strong>Urbs</strong>
           </Link>
-          <nav aria-label="Principal">
+          <nav className="pitch-nav__links" aria-label="Principal">
             <a href="#como-funciona">Como funciona</a>
-            <Link className="pitch-botao pitch-botao--claro" to="/login">Entrar</Link>
+            <a href="#demonstracao">Demonstração</a>
+            <a href="#devs">Devs</a>
+            <a href="#para-sua-equipe">Para sua equipe</a>
           </nav>
+          <div className="pitch-nav__acesso">
+            <Link className="pitch-botao pitch-botao--contorno" to="/cadastro">Solicitar acesso</Link>
+            <Link className="pitch-nav__entrar" to="/login">Entrar</Link>
+          </div>
         </div>
         <div className="pitch-progresso" aria-hidden="true"><span ref={barra} /></div>
       </header>
@@ -85,8 +93,8 @@ export function LandingPage() {
           <div className="pitch-hero__texto">
             <h1 id="pitch-titulo" data-animar="desfoque">
               {pitch.titulo.map((linha, indice) => (
-                <span key={linha} style={{ "--ordem": indice } as CSSProperties}>
-                  {indice === pitch.titulo.length - 1 ? <mark className="pitch-destaque">{linha}</mark> : linha}
+                <span key={linha} style={{ "--ordem": indice } as CSSProperties}>{indice > 0 && " "}
+                  {indice === pitch.titulo.length - 1 ? <><mark className="pitch-destaque">{linha.replace(/\.$/, "")}</mark>.</> : linha}
                 </span>
               ))}
             </h1>
@@ -120,7 +128,10 @@ export function LandingPage() {
           </ol>
         </section>
 
-        <section className="pitch-final pitch-largura" aria-labelledby="pitch-final-titulo">
+        <Demonstracao />
+        <Devs />
+
+        <section className="pitch-final pitch-largura" id="para-sua-equipe" aria-labelledby="pitch-final-titulo">
           <h2 id="pitch-final-titulo" data-animar="desfoque"><span>{pitch.final}</span></h2>
           <p>{pitch.finalTexto}</p>
           <Link className="pitch-botao pitch-botao--claro" to="/cadastro">
@@ -143,6 +154,8 @@ export function LandingPage() {
               <h2>Produto</h2>
               <ul>
                 <li><a className="pitch-rodape__link" href="#como-funciona">Como funciona</a></li>
+                <li><a className="pitch-rodape__link" href="#demonstracao">Demonstração</a></li>
+                <li><a className="pitch-rodape__link" href="#devs">Devs</a></li>
               </ul>
             </div>
             <div>
