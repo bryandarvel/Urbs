@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { categoriasDemo, dataDemo, recortarDemo, type CategoriaDemo } from "./demonstracaoDados";
+import { Palavras } from "./Palavras";
 import "./demonstracao.css";
 
 const MapaDemonstracao = lazy(() => import("./MapaDemonstracao"));
@@ -27,10 +28,10 @@ export function Demonstracao() {
   return (
     <section ref={area} className="pitch-demo pitch-largura" id="demonstracao" aria-labelledby="pitch-demo-titulo">
       <header className="pitch-demo__cabecalho">
-        <div><p className="pitch-demo__sobretitulo">Demonstração</p><h2 id="pitch-demo-titulo">Do registro à visão do território.</h2></div>
+        <div><p className="pitch-demo__sobretitulo">Demonstração</p><h2 id="pitch-demo-titulo" data-animar="desfoque"><span>Do registro à visão do território.</span></h2></div>
         <span className="pitch-demo__selo">Dados simulados</span>
       </header>
-      <p className="pitch-demo__intro">Explore um exemplo em Curitiba: filtre o período e as categorias para ver como o mapa e os indicadores acompanham o recorte.</p>
+      <p className="pitch-demo__intro" data-animar="palavras"><Palavras texto="Explore um exemplo em Curitiba: filtre o período e as categorias para ver como o mapa e os indicadores acompanham o recorte." /></p>
       <div className="pitch-demo__painel">
         <div className="pitch-demo__filtros">
           <fieldset><legend>Categoria</legend><div className="pitch-demo__categorias">

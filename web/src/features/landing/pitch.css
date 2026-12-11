@@ -47,6 +47,8 @@
 .pitch-marca .pitch-marca__logo { width: 36px; height: 36px; }
 .pitch-nav nav > a:not(.pitch-botao) { color: var(--pitch-suave); font-size: .92rem; text-decoration: none; }
 .pitch-nav nav > a:not(.pitch-botao):hover { color: var(--pitch-tinta); text-decoration: underline; text-underline-offset: .28em; }
+.pitch-nav .pitch-nav__links > a[aria-current="location"] { color: #91b1ff; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: .4em; }
+.pitch-page :is(#como-funciona, #demonstracao, #para-quem, #devs, #para-sua-equipe, #inicio, #conteudo) { scroll-margin-top: var(--pitch-altura-cabecalho, 88px); }
 
 .pitch-progresso { position: absolute; inset: auto 0 -1px; height: 2px; pointer-events: none; }
 .pitch-progresso span { display: block; height: 100%; background: var(--pitch-azul); transform: scaleX(0); transform-origin: left; }
@@ -282,7 +284,7 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .pitch-page[data-animacoes] [data-animar]:not([data-revelado]) > span { opacity: 0; }
+  html:has(.pitch-page) { scroll-behavior: smooth; }
 
   [data-animar="desfoque"][data-revelado] > span {
     display: block;

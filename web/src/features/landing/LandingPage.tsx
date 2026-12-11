@@ -1,26 +1,27 @@
-import { lazy, Suspense, useEffect, useLayoutEffect, useRef, type CSSProperties } from "react";
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { Link } from "react-router-dom";
 import { UrbsLogo } from "../../shared/ui/UrbsLogo";
 import { MarcaPontilhada } from "./MarcaPontilhada";
 import { Demonstracao } from "./Demonstracao";
 import { Devs } from "./Devs";
+import { Palavras } from "./Palavras";
+import { Publicos } from "./Publicos";
 import { pitch } from "./pitch";
 import "./pitch.css";
 
 const PlanetaLanding = lazy(() => import("./PlanetaLanding"));
-
-function Palavras({ texto }: { texto: string }) {
-  return texto.split(/(\s+)/).map((trecho, indice) =>
-    /^\s+$/.test(trecho) ? trecho : (
-      <span key={indice} style={{ "--ordem": Math.floor(indice / 2) } as CSSProperties}>
-        {trecho}
-      </span>
-    ));
-}
+const atalhos = [
+  { id: "como-funciona", nome: "Como funciona" },
+  { id: "demonstracao", nome: "Demonstração" },
+  { id: "para-quem", nome: "Para quem é" },
+  { id: "devs", nome: "Devs" },
+  { id: "para-sua-equipe", nome: "Para sua equipe" },
+] as const;
 
 export function LandingPage() {
   const pagina = useRef<HTMLDivElement>(null);
   const barra = useRef<HTMLSpanElement>(null);
+  const [secaoAtual, setSecaoAtual] = useState<string | null>(null);
 
   useLayoutEffect(() => {
     const area = pagina.current;
@@ -32,13 +33,24 @@ export function LandingPage() {
         entrada.target.setAttribute("data-revelado", "");
         visibilidade.unobserve(entrada.target);
       }
-    }, { rootMargin: "-8% 0px -8% 0px", threshold: 0.16 });
+    }, { rootMargin: "0px 0px -24px 0px", threshold: 0.08 });
 
-    area.querySelectorAll("[data-animar]").forEach((texto) => visibilidade.observe(texto));
-    area.setAttribute("data-animacoes", "");
+    const registrados = new WeakSet<Element>();
+    const registrarTextos = () => {
+      area.querySelectorAll("[data-animar]").forEach((texto) => {
+        if (registrados.has(texto)) return;
+        registrados.add(texto);
+        visibilidade.observe(texto);
+      });
+    };
+    registrarTextos();
+    // Inclui seções adicionadas após a montagem, inclusive durante o hot reload.
+    const conteudo = new MutationObserver(registrarTextos);
+    conteudo.observe(area, { childList: true, subtree: true });
     return () => {
+      conteudo.disconnect();
       visibilidade.disconnect();
-      area.removeAttribute("data-animacoes");
+      area.querySelectorAll("[data-revelado]").forEach((texto) => texto.removeAttribute("data-revelado"));
     };
   }, []);
 
@@ -46,22 +58,45 @@ export function LandingPage() {
     const area = pagina.current;
     const progresso = barra.current;
     if (!area || !progresso) return;
+    const cabecalho = area.querySelector<HTMLElement>(".pitch-cabecalho");
+    const secoes = atalhos.map(({ id }) => area.querySelector<HTMLElement>(`#${id}`));
+    let quadro = 0;
 
     const atualizar = () => {
+      quadro = 0;
+      const limite = (cabecalho?.getBoundingClientRect().height ?? 72) + 16;
+      area.style.setProperty("--pitch-altura-cabecalho", `${limite}px`);
       const total = document.documentElement.scrollHeight - window.innerHeight;
       const leitura = total > 0 ? Math.max(0, Math.min(1, window.scrollY / total)) : 0;
       progresso.style.transform = `scaleX(${leitura})`;
+      let atual: string | null = null;
+      for (const secao of secoes) {
+        if (secao && secao.getBoundingClientRect().top <= limite + 2) atual = secao.id;
+      }
+      // A última seção pode não alcançar o topo em telas muito altas.
+      const ultima = secoes[secoes.length - 1];
+      if (total > 0 && window.scrollY >= total - 2 && ultima &&
+          ultima.getBoundingClientRect().top < window.innerHeight) atual = ultima.id;
+      setSecaoAtual((anterior) => anterior === atual ? anterior : atual);
+    };
+    const agendar = () => {
+      if (!quadro) quadro = requestAnimationFrame(atualizar);
     };
 
-    const tamanho = new ResizeObserver(atualizar);
+    const tamanho = new ResizeObserver(agendar);
     tamanho.observe(area);
-    window.addEventListener("scroll", atualizar, { passive: true });
-    window.addEventListener("resize", atualizar);
+    if (cabecalho) tamanho.observe(cabecalho);
+    window.addEventListener("scroll", agendar, { passive: true });
+    window.addEventListener("resize", agendar);
+    window.addEventListener("hashchange", agendar);
     atualizar();
     return () => {
+      cancelAnimationFrame(quadro);
       tamanho.disconnect();
-      window.removeEventListener("scroll", atualizar);
-      window.removeEventListener("resize", atualizar);
+      window.removeEventListener("scroll", agendar);
+      window.removeEventListener("resize", agendar);
+      window.removeEventListener("hashchange", agendar);
+      area.style.removeProperty("--pitch-altura-cabecalho");
     };
   }, []);
 
@@ -75,10 +110,9 @@ export function LandingPage() {
             <strong>Urbs</strong>
           </Link>
           <nav className="pitch-nav__links" aria-label="Principal">
-            <a href="#como-funciona">Como funciona</a>
-            <a href="#demonstracao">Demonstração</a>
-            <a href="#devs">Devs</a>
-            <a href="#para-sua-equipe">Para sua equipe</a>
+            {atalhos.map(({ id, nome }) => (
+              <a key={id} href={`#${id}`} aria-current={secaoAtual === id ? "location" : undefined}>{nome}</a>
+            ))}
           </nav>
           <div className="pitch-nav__acesso">
             <Link className="pitch-botao pitch-botao--contorno" to="/cadastro">Solicitar acesso</Link>
@@ -129,6 +163,7 @@ export function LandingPage() {
         </section>
 
         <Demonstracao />
+        <Publicos />
         <Devs />
 
         <section className="pitch-final pitch-largura" id="para-sua-equipe" aria-labelledby="pitch-final-titulo">
@@ -155,6 +190,7 @@ export function LandingPage() {
               <ul>
                 <li><a className="pitch-rodape__link" href="#como-funciona">Como funciona</a></li>
                 <li><a className="pitch-rodape__link" href="#demonstracao">Demonstração</a></li>
+                <li><a className="pitch-rodape__link" href="#para-quem">Para quem é</a></li>
                 <li><a className="pitch-rodape__link" href="#devs">Devs</a></li>
               </ul>
             </div>

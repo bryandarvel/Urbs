@@ -1,4 +1,5 @@
 import "./devs.css";
+import { Palavras } from "./Palavras";
 import fotoGabriel from "./retratos/gabriel.png";
 import fotoWesley from "./retratos/wesley.png";
 import fotoBryan from "./retratos/bryan.jpeg";
@@ -17,9 +18,9 @@ export function Devs() {
       <header className="pitch-devs__cabecalho">
         <div>
           <p className="pitch-devs__sobretitulo">Devs</p>
-          <h2 id="pitch-devs-titulo">Quem constrói o Urbs.</h2>
+          <h2 id="pitch-devs-titulo" data-animar="desfoque"><span>Quem constrói o Urbs.</span></h2>
         </div>
-        <p>Quatro pessoas conectando tecnologia e cidade. Conheça a equipe por trás do projeto.</p>
+        <p data-animar="palavras"><Palavras texto="Quatro pessoas conectando tecnologia e cidade. Conheça a equipe por trás do projeto." /></p>
       </header>
       <ul className="pitch-devs__equipe">
         {equipe.map((dev, indice) => (
