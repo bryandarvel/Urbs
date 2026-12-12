@@ -10,6 +10,18 @@
 | Conferir acessibilidade, guiar o ensaio no aparelho e registrar problemas de interface | Pessoa D |
 | Aprovar convites, revogar acesso e decidir sobre solicitações de titulares | Responsável pelo Urbs e responsável da entidade, conforme definido no piloto |
 
+## Configuração e conferência dos convites
+
+1. No Supabase Auth, desative **Allow new users to sign up**. Confira se a configuração pública passou a indicar `disable_signup: true` e valide o login de uma conta já autorizada. A tela pública do Urbs continua recebendo solicitações de acesso. [Configuração do Supabase Auth](https://supabase.com/docs/guides/auth/general-configuration)
+2. Em **URL Configuration**, confira que a **Site URL** é a origem HTTPS oficial da Vercel. Em **Email Templates**, use no template **Invite user** um link que entregue o token como fragmento à página de ativação. [Variáveis dos templates de e-mail](https://supabase.com/docs/guides/auth/auth-email-templates)
+
+   ```html
+   <a href="{{ .SiteURL }}/ativar-conta#token_hash={{ .TokenHash }}">Ativar minha conta no Urbs</a>
+   ```
+
+3. Antes do envio, confira se o destinatário pode receber mensagens do projeto. O SMTP padrão limita a entrega a endereços da equipe no Supabase. Para convidar usuários externos, configure um SMTP próprio e confira se ele preserva o link sem rastreamento ou reescrita. [Entrega de e-mail do Supabase](https://supabase.com/docs/guides/auth/auth-smtp)
+4. Para o ensaio completo, registre a solicitação e envie o convite pela área administrativa do Auth a uma caixa autorizada. Valide recebimento, abertura da tela de ativação, definição de senha e rejeição do mesmo link após o uso. Confira que a conta só entra após a equipe atribuir o perfil em `app_metadata.urbs_perfil`. Registre o resultado sem copiar o link, o token ou o endereço pessoal.
+
 ## Operação e incidentes
 
 - Confira o health do Render e, com conta de consulta autorizada, veja se a fila avança. Um health positivo confirma que a API responde. Uma consulta autenticada e a leitura de uma foto sintética conferem as integrações.
