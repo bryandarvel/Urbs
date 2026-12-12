@@ -13,7 +13,7 @@
 ## Configuração e conferência dos convites
 
 1. No Supabase Auth, desative **Allow new users to sign up**. Confira se a configuração pública passou a indicar `disable_signup: true` e valide o login de uma conta já autorizada. A tela pública do Urbs continua recebendo solicitações de acesso. [Configuração do Supabase Auth](https://supabase.com/docs/guides/auth/general-configuration)
-2. Em **URL Configuration**, confira que a **Site URL** é a origem HTTPS oficial da Vercel. Em **Email Templates**, use no template **Invite user** um link que entregue o token como fragmento à página de ativação. [Variáveis dos templates de e-mail](https://supabase.com/docs/guides/auth/auth-email-templates)
+2. Em **URL Configuration**, configure a **Site URL** como `https://urbs-lac.vercel.app`, origem pública do Urbs que o Render aceita. Em **Email Templates**, use no template **Invite user** um link que entregue o token como fragmento à página de ativação. [Variáveis dos templates de e-mail](https://supabase.com/docs/guides/auth/auth-email-templates)
 
    ```html
    <a href="{{ .SiteURL }}/ativar-conta#token_hash={{ .TokenHash }}">Ativar minha conta no Urbs</a>
