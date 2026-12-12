@@ -8,7 +8,7 @@ O Urbs ajuda equipes autorizadas a registrar e consultar ocorrências urbanas. A
 
 Fotos pendentes ficam guardadas no navegador do aparelho até a confirmação do envio, a remoção pela pessoa coletora ou a limpeza dos dados do site. O navegador armazena a sessão para manter o acesso entre visitas. Em um aparelho compartilhado, encerre a sessão e confira se há fotos pendentes antes de repassar o dispositivo.
 
-O Supabase autentica as contas e guarda o banco e as fotos. O Render executa a API e a Vercel serve a interface. O OpenStreetMap fornece a camada base do mapa. Antes de incluir um fornecedor de visão computacional, o Urbs deve informar seu papel e validar as condições de tratamento das imagens.
+O Supabase autentica as contas e guarda o banco e as fotos. O Render executa a API e a Vercel serve a interface. O OpenStreetMap fornece a camada base do mapa. Identifique o serviço de e-mail usado para enviar os convites quando a configuração estiver concluída. Antes de incluir um fornecedor de visão computacional, o Urbs deve informar seu papel e validar as condições de tratamento das imagens.
 
 Para solicitar informação, correção ou exclusão, escreva para **[canal aprovado]**. A solicitação será analisada pelo **[responsável pelo tratamento]** conforme a finalidade do registro e as obrigações aplicáveis.
 
@@ -25,6 +25,13 @@ Usamos seu nome e e-mail para avaliar a solicitação e enviar o convite se o ac
 | Foto, coordenadas, precisão, horário e conta associada | Registrar e interpretar ocorrências. O coletor consulta suas próprias fotos, e o consultor tem acesso à base do ambiente do piloto. | Validar necessidade da precisão, finalidade pública ou outra base aplicável e prazo de guarda, inclusive em backups. |
 | Fotos e metadados pendentes | Permitir envio posterior, a partir do aparelho da pessoa coletora. | Orientar sobre aparelho compartilhado e excluir o que deixar de ser necessário antes do envio. |
 | Logs técnicos de hospedagem e aplicação | Diagnosticar falhas e investigar incidentes. Acesso da operação. | Definir acesso, retenção e descarte por fornecedor. Evitar registrar tokens, imagens e endereços completos. |
+
+### Armazenamento no navegador e serviços externos
+
+- O login real persiste a sessão em `localStorage` quando disponível. O cliente temporário do convite usa memória, e a demonstração guarda apenas o perfil simulado em `sessionStorage`.
+- A fila usa IndexedDB e vincula cada foto e seus metadados ao identificador da conta e à chave de envio. As pendências continuam no aparelho após sair, para permitir reenvio. Em um aparelho compartilhado, revise as pendências antes de encerrar a sessão e limpe os dados do site quando terminar a atividade.
+- A produção na Vercel respondeu sem `Set-Cookie` nas rotas `/`, `/login`, `/cadastro` e `/ativar-conta`. O HTML e os três bundles JavaScript inspecionados nessas rotas não apresentaram os marcadores de analytics, publicidade ou gravação de sessão verificados. A checagem cobriu respostas HTTP públicas e o código entregue naquelas rotas.
+- Os tiles do OpenStreetMap são carregados na consulta, e a prévia separada de login solicita uma imagem do Unsplash. Essas requisições seguem o funcionamento de cada recurso e precisam constar do inventário mesmo sem rastreamento opcional. Reavalie o aviso e os controles de cookies antes de introduzir analytics, publicidade ou embeds que registrem visitas. [Guia da ANPD](https://www.gov.br/anpd/pt-br/centrais-de-conteudo/materiais-educativos-e-publicacoes/guia_orientativo_cookies_e_protecao_de_dados_pessoais)
 
 ## Procedimento de guarda e compartilhamento
 
