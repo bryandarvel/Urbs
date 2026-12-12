@@ -40,6 +40,22 @@ METADADOS = {
 }
 
 
+def test_limita_corpo_e_frequencia_de_solicitacoes(ambiente, monkeypatch):
+    cliente, _, _, _ = ambiente
+    agora = 100.0
+    monkeypatch.setattr("backend.app.acesso.api.rotas.monotonic", lambda: agora)
+    caminho = "/solicitacoes-acesso"
+    dados = {"email": "teste@example.com", "nome": "Pessoa de teste"}
+    assert cliente.post(caminho, json={**dados, "nome": "x" * 4200}).status_code == 413
+    for _ in range(10):
+        assert cliente.post(caminho, json=dados).status_code == 202
+    bloqueada = cliente.post(caminho, json=dados)
+    assert bloqueada.status_code == 429
+    assert bloqueada.headers["retry-after"] == "60"
+    agora += 60
+    assert cliente.post(caminho, json=dados).status_code == 202
+
+
 def test_solicitacao_nao_provisiona_perfil_e_deduplica_email(ambiente):
     cliente, engine, _, _ = ambiente
     dados = {"email": " PESSOA@example.com ", "nome": " Pessoa de Teste "}
@@ -106,7 +122,8 @@ class SupabaseSimulado:
         if request.method == "POST" and caminho.startswith(
             "/storage/v1/object/capturas/"
         ):
-            assert request.headers["content-type"] == "image/jpeg"
+            tipos = {".jpg": "image/jpeg", ".png": "image/png", ".webp": "image/webp"}
+            assert request.headers["content-type"] == tipos[Path(chave).suffix]
             assert request.headers["x-upsert"] == "false"
             if self.falhar_upload:
                 return httpx.Response(500)
@@ -277,10 +294,30 @@ def test_metadados_invalidos(ambiente, jpeg, campo, valor):
     assert not supabase.objetos
 
 
+@pytest.mark.parametrize(
+    ("formato", "tipo"),
+    [("JPEG", "image/jpeg"), ("PNG", "image/png"), ("WEBP", "image/webp")],
+)
+def test_formatos_permitidos_preservam_conteudo_e_tipo(ambiente, formato, tipo):
+    cliente, _, _, _ = ambiente
+    arquivo = BytesIO()
+    Image.new("RGB", (32, 24), "#86949a").save(arquivo, format=formato)
+    resposta = enviar(cliente, arquivo.getvalue())
+    assert resposta.status_code == 201
+    captura_id = resposta.json()["captura_id"]
+    leitura = cliente.get(f"/capturas/{captura_id}/imagem", headers=CONSULTA)
+    assert leitura.status_code == 200
+    assert leitura.headers["content-type"] == tipo
+    assert leitura.content == arquivo.getvalue()
+
+
 def test_conteudo_e_limite_da_foto(ambiente, jpeg):
     cliente, _, supabase, _ = ambiente
     assert enviar(cliente, b"arquivo invalido").status_code == 422
     assert enviar(cliente, jpeg.ljust(MAX_FOTO_BYTES + 1, b"0")).status_code == 413
+    png = BytesIO()
+    Image.new("1", (6001, 4000)).save(png, format="PNG")
+    assert enviar(cliente, png.getvalue()).status_code == 422
     assert not supabase.objetos
 
 
@@ -305,6 +342,19 @@ def test_perfis_e_isolamento_da_imagem(ambiente, jpeg):
     )
     assert cliente.get("/dashboard/mapa", headers=COLETOR).status_code == 403
     assert cliente.get("/sessao", headers=CONSULTA).json()["perfil"] == "consulta"
+
+
+def test_documentacao_pode_ser_desativada_sem_desligar_api(ambiente):
+    _, _, supabase, settings = ambiente
+    app = criar_app(
+        settings.model_copy(update={"api_documentacao": False}),
+        transporte=httpx.MockTransport(supabase),
+    )
+    with TestClient(app) as cliente:
+        for rota in ("/docs", "/redoc", "/openapi.json"):
+            assert cliente.get(rota).status_code == 404
+        assert cliente.get("/health").status_code == 200
+        assert cliente.get("/sessao", headers=CONSULTA).status_code == 200
 
 
 def test_cors_permite_somente_a_origem_configurada(ambiente):

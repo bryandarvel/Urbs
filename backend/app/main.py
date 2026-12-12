@@ -9,6 +9,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy import create_engine
 
+from backend.app.acesso.api.rotas import LimiteSolicitacoes
 from backend.app.acesso.api.rotas import router as acesso_router
 from backend.app.acesso.infrastructure.postgres import SolicitacoesAcessoSQL
 from backend.app.analise.application.executor import ExecutorAnalise, ModeloVisao
@@ -84,7 +85,12 @@ def criar_app(
         finally:
             engine.dispose()
 
-    app = FastAPI(title="Urbs API", lifespan=lifespan)
+    app = FastAPI(
+        title="Urbs API",
+        lifespan=lifespan,
+        openapi_url="/openapi.json" if settings.api_documentacao else None,
+    )
+    app.state.limite_solicitacoes = LimiteSolicitacoes()
     if settings.frontend_origin:
         app.add_middleware(
             CORSMiddleware,

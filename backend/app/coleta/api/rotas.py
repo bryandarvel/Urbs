@@ -42,7 +42,13 @@ class CapturaDetalhe(BaseModel):
     origem: str | None
 
 
-@router.post("", status_code=201, response_model=CapturaCriada)
+@router.post(
+    "",
+    status_code=201,
+    response_model=CapturaCriada,
+    max_body_size=MAX_FOTO_BYTES + 64 * 1024,
+    form_limits={"max_files": 1, "max_fields": 5, "max_part_size": 1024},
+)
 def criar_captura(
     request: Request,
     usuario: Annotated[Usuario, Depends(coletor)],
@@ -68,7 +74,9 @@ def criar_captura(
     try:
         captura = servico.salvar(usuario.id, localizacao, horario, foto, chave_envio)
     except ConflitoDeCaptura:
-        raise HTTPException(409, "A chave de envio já pertence a outra captura.") from None
+        raise HTTPException(
+            409, "A chave de envio já pertence a outra captura."
+        ) from None
     return CapturaCriada(captura_id=captura.id, estado_captura="salva")
 
 

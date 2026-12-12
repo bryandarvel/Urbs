@@ -77,6 +77,7 @@ export default function PlanetaLanding() {
     try {
       renderer = new WebGLRenderer({ alpha: true, antialias: true, powerPreference: "low-power" });
     } catch {
+      elemento.dataset.estado = "estatico";
       return;
     }
 
@@ -116,6 +117,9 @@ export default function PlanetaLanding() {
     globo.add(new Points(marcadores, materialPontos));
 
     let carregou = false;
+    let dimensionado = false;
+    let falhou = false;
+    let contextoPerdido = false;
     let emCena = true;
     let desmontado = false;
     let pedido = 0;
@@ -129,11 +133,52 @@ export default function PlanetaLanding() {
     let derivaMaxima = 0;
     let ponteiro: { id: number; x: number; y: number } | null = null;
 
-    const desenhar = () => { if (carregou) renderer.render(cena, camera); };
+    function usarImagemEstatica() {
+      parar();
+      ponteiro = null;
+      delete elemento.dataset.pronto;
+      delete elemento.dataset.giro;
+      delete elemento.dataset.arrastando;
+      elemento.dataset.estado = "estatico";
+      elemento.removeAttribute("tabindex");
+      elemento.style.removeProperty("--planeta-deriva");
+      elemento.setAttribute("aria-label", "Planeta Terra, ilustração estática.");
+    }
+
+    function falhar() {
+      if (desmontado) return;
+      falhou = true;
+      usarImagemEstatica();
+    }
+
+    // Uma compilação de shader pode falhar sem renderer.render lançar uma exceção.
+    renderer.debug.onShaderError = falhar;
+
+    function desenhar() {
+      if (!carregou || !dimensionado || desmontado || falhou || contextoPerdido) return false;
+      try {
+        renderer.render(cena, camera);
+        const gl = renderer.getContext();
+        if (gl.isContextLost()) return false;
+        if (!elemento.hasAttribute("data-pronto") &&
+            (renderer.info.render.calls === 0 || gl.getError() !== gl.NO_ERROR)) {
+          falhar();
+          return false;
+        }
+        if (falhou) return false;
+        // Só substitua o pôster depois de desenhar com textura e dimensões válidas.
+        elemento.dataset.pronto = "";
+        elemento.dataset.estado = movimento.matches ? "estatico" : "interativo";
+        return true;
+      } catch {
+        falhar();
+        return false;
+      }
+    }
 
     function quadro(agora: number) {
       pedido = 0;
-      if (!emCena || movimento.matches || !carregou) return;
+      if (!emCena || movimento.matches || !carregou || falhou || contextoPerdido || desmontado) return;
       const dt = anterior ? Math.min((agora - anterior) / 1000, .04) : 0;
       anterior = agora;
       if (!ponteiro) {
@@ -151,7 +196,7 @@ export default function PlanetaLanding() {
     }
 
     function iniciar() {
-      if (!pedido && emCena && !movimento.matches && carregou) pedido = requestAnimationFrame(quadro);
+      if (!pedido && emCena && !movimento.matches && carregou && dimensionado && !falhou && !contextoPerdido && !desmontado) pedido = requestAnimationFrame(quadro);
     }
 
     function parar() {
@@ -162,6 +207,7 @@ export default function PlanetaLanding() {
 
     const observarRolagem = () => { rolagem = window.scrollY; };
     const ajustarMovimento = () => {
+      if (falhou || contextoPerdido || desmontado) return;
       if (movimento.matches) {
         parar();
         ponteiro = null;
@@ -170,8 +216,10 @@ export default function PlanetaLanding() {
         elemento.removeAttribute("tabindex");
         elemento.style.removeProperty("--planeta-deriva");
         globo.rotation.set(inclinacaoInicial, centroInicial, 0);
+        elemento.setAttribute("aria-label", "Planeta Terra, ilustração estática. Movimento reduzido ativado.");
         desenhar();
-      } else {
+      } else if (desenhar()) {
+        elemento.setAttribute("aria-label", "Planeta Terra. Arraste ou use as setas para girar.");
         elemento.dataset.giro = "";
         elemento.tabIndex = 0;
         iniciar();
@@ -186,10 +234,16 @@ export default function PlanetaLanding() {
       derivaMaxima = Math.min(104, largura * .13);
       camera.aspect = largura / altura;
       camera.updateProjectionMatrix();
-      renderer.setPixelRatio(pixels);
-      renderer.setSize(largura, altura, false);
+      try {
+        renderer.setPixelRatio(pixels);
+        renderer.setSize(largura, altura, false);
+        dimensionado = true;
+      } catch {
+        falhar();
+        return;
+      }
       materialPontos.uniforms.tamanho.value = Math.max(8, largura * .018) * pixels;
-      desenhar();
+      ajustarMovimento();
     });
     redimensionar.observe(elemento);
     const visibilidade = new IntersectionObserver(([entrada]) => {
@@ -200,7 +254,7 @@ export default function PlanetaLanding() {
     visibilidade.observe(elemento);
 
     const iniciarArrasto = (evento: PointerEvent) => {
-      if (movimento.matches || !carregou || ponteiro || evento.button !== 0) return;
+      if (movimento.matches || !elemento.hasAttribute("data-pronto") || falhou || contextoPerdido || ponteiro || evento.button !== 0) return;
       inercia = 0;
       ponteiro = { id: evento.pointerId, x: evento.clientX, y: evento.clientY };
       elemento.setPointerCapture(evento.pointerId);
@@ -225,20 +279,38 @@ export default function PlanetaLanding() {
       if (evento.type === "pointercancel") inercia = 0;
     };
     const teclado = (evento: KeyboardEvent) => {
-      if (movimento.matches || !carregou || !["ArrowLeft", "ArrowRight"].includes(evento.key)) return;
+      if (movimento.matches || !elemento.hasAttribute("data-pronto") || falhou || contextoPerdido || !["ArrowLeft", "ArrowRight"].includes(evento.key)) return;
       evento.preventDefault();
       giro += evento.key === "ArrowLeft" ? -.24 : .24;
     };
 
+    const prazoTextura = window.setTimeout(falhar, 15_000);
     const textura = new TextureLoader().load("/3d-globe/terra.jpg", () => {
-      if (desmontado) return;
+      window.clearTimeout(prazoTextura);
+      if (desmontado || falhou) return;
       carregou = true;
-      elemento.dataset.pronto = "";
       ajustarMovimento();
-      desenhar();
+    }, undefined, () => {
+      window.clearTimeout(prazoTextura);
+      falhar();
     });
     textura.colorSpace = SRGBColorSpace;
     material.uniforms.textura.value = textura;
+
+    const perderContexto = (evento: Event) => {
+      evento.preventDefault();
+      contextoPerdido = true;
+      usarImagemEstatica();
+    };
+    const restaurarContexto = () => {
+      if (desmontado || falhou) return;
+      contextoPerdido = false;
+      giro = inclinacao = inercia = anguloScroll = deriva = 0;
+      globo.rotation.set(inclinacaoInicial, centroInicial, 0);
+      ajustarMovimento();
+    };
+    renderer.domElement.addEventListener("webglcontextlost", perderContexto);
+    renderer.domElement.addEventListener("webglcontextrestored", restaurarContexto);
 
     elemento.addEventListener("pointerdown", iniciarArrasto);
     elemento.addEventListener("pointermove", arrastar);
@@ -251,7 +323,10 @@ export default function PlanetaLanding() {
 
     return () => {
       desmontado = true;
+      window.clearTimeout(prazoTextura);
       parar();
+      renderer.domElement.removeEventListener("webglcontextlost", perderContexto);
+      renderer.domElement.removeEventListener("webglcontextrestored", restaurarContexto);
       redimensionar.disconnect();
       visibilidade.disconnect();
       window.removeEventListener("scroll", observarRolagem);
@@ -265,6 +340,8 @@ export default function PlanetaLanding() {
       delete elemento.dataset.giro;
       delete elemento.dataset.pronto;
       delete elemento.dataset.arrastando;
+      delete elemento.dataset.estado;
+      elemento.setAttribute("aria-label", "Planeta Terra, ilustração estática.");
       elemento.removeAttribute("tabindex");
       elemento.style.removeProperty("--planeta-deriva");
       esfera.dispose();
@@ -278,5 +355,5 @@ export default function PlanetaLanding() {
     };
   }, []);
 
-  return <div ref={area} className="pitch-planeta__area" role="group" aria-label="Planeta Terra. Arraste ou use as setas para girar quando a animação estiver disponível." />;
+  return <div ref={area} className="pitch-planeta__area" role="group" aria-label="Planeta Terra, ilustração estática." />;
 }
