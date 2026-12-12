@@ -4,9 +4,10 @@
 
 - A conferência encontrou no Supabase os 11 identificadores retornados pelo mapa do Render. O SQL da revisão `0003_solicitacoes_acesso` foi revisado antes da execução. A revisão cria uma tabela com RLS e não modifica as tabelas de capturas.
 - A revisão `0003` foi aplicada. O Render devolveu `202` em duas solicitações sintéticas com o mesmo e-mail e o banco registrou apenas uma linha. O registro sintético foi removido depois do teste. Se houver rollback da aplicação, a tabela pode permanecer. O downgrade da migração exclui a tabela e suas solicitações.
-- As contas de teste já provisionadas continuam sendo a referência para o ensaio atual. O cadastro direto estava habilitado na última leitura do Auth. Ainda faltam a alteração no painel, a conferência do template e o ensaio de um convite entregue a uma caixa autorizada.
+- O cadastro direto foi desativado no Supabase Auth e a configuração pública confirmou `disable_signup: true`. A **Site URL** passou de `localhost` para `https://urbs-lac.vercel.app`. Após a mudança, as contas de coletor e consultor já autorizadas autenticaram e abriram a sessão no Render.
 - No Supabase vinculado ao Render, gerei um convite sintético sem envio de e-mail. A primeira verificação retornou `200` e a segunda, com o mesmo token, `403`. A conta definiu senha e fez login, mas recebeu `403` do Render por falta de perfil. A conta temporária foi removida. [Geração de convites](https://supabase.com/docs/reference/javascript/auth-admin-generatelink)
-- Um segundo convite sintético, gerado sem destino personalizado, mostrou que o redirecionamento padrão ainda aponta para `localhost`. A origem pública `https://urbs-lac.vercel.app` respondeu `200` em `/ativar-conta` e teve seu CORS aceito pelo Render. A conta temporária foi removida sem envio de e-mail. Falta atualizar a **Site URL** e conferir o template no Supabase.
+- Antes da correção, um convite sintético confirmou o destino `localhost`. A origem pública `https://urbs-lac.vercel.app` respondeu `200` em `/ativar-conta` e teve seu CORS aceito pelo Render. A conta temporária foi removida sem envio de e-mail.
+- O painel bloqueia a edição do template de convite no projeto gratuito enquanto ele usa o SMTP padrão. A tela de ativação espera `#token_hash`. Falta configurar SMTP próprio, salvar o template de ativação e testar a entrega real. [Restrição de templates no plano gratuito](https://supabase.com/changelog/46599-changes-to-email-template-customisation-on-free-tier)
 - No Render publicado, `/sessao` respondeu `401` sem token e `403` para a conta temporária sem perfil. Com o mesmo token, a sessão passou a responder `200` após atribuir o perfil de coletor e voltou a responder `403` após revogá-lo. O acesso a `/dashboard/processamento` também foi negado. A conta temporária foi removida ao fim do ensaio.
 
 ## Processamento de imagens
@@ -44,7 +45,7 @@
 
 ## Evidências que faltam
 
-- Configuração administrativa de convite e entrega de um e-mail real.
+- SMTP próprio, template de ativação e entrega de um convite real.
 - Versão instalada do Pillow, limites de abuso e credencial de execução no Render. Validação da CSP com login e fotos no ambiente publicado.
 - Aprovação do aviso de privacidade e dos termos, procedimento de guarda, exclusão, revisão de imagens e resposta a incidentes.
 - Verificação de acessibilidade com leitor de tela e ensaio em celular físico com câmera, GPS e reenvio após perda de conexão.
