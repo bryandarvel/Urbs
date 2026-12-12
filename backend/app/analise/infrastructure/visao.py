@@ -1,8 +1,12 @@
 import asyncio
+import io
+from pathlib import Path
 from typing import Annotated, Literal
 
 import httpx
+from PIL import Image, UnidentifiedImageError
 from pydantic import BaseModel, ConfigDict, StringConstraints
+from ultralytics import YOLO
 
 from backend.app.analise.domain.resultado import (
     Classificacao,
@@ -102,3 +106,66 @@ class VisaoHTTP:
                     raise FalhaAnalise("resposta_invalida")
                 corpo.extend(parte)
             return bytes(corpo)
+
+
+class VisaoYOLO:
+    origem: Origem = "modelo"
+
+    def __init__(
+        self,
+        caminho_modelo: str | Path = "backend/modelos/orbis.pt",
+        versao_modelo: str = "orbis-yolo-v1",
+        limiar_presente: float = 0.50,
+        limiar_inconclusivo: float = 0.20,
+    ) -> None:
+        caminho = Path(caminho_modelo)
+        if not caminho.is_absolute() and not caminho.exists():
+            caminho_backend = Path(__file__).resolve().parents[3] / "modelos" / caminho.name
+            if caminho_backend.exists():
+                caminho = caminho_backend
+
+        self.modelo = YOLO(str(caminho))
+        self.versao_modelo = versao_modelo
+        self.limiar_presente = limiar_presente
+        self.limiar_inconclusivo = limiar_inconclusivo
+
+    def analisar(self, foto: Foto) -> Classificacoes:
+        try:
+            imagem = Image.open(io.BytesIO(foto.conteudo)).convert("RGB")
+        except (UnidentifiedImageError, OSError) as erro:
+            raise FalhaAnalise("resposta_invalida") from erro
+
+        resultados = self.modelo.predict(
+            imagem,
+            conf=self.limiar_inconclusivo,
+            imgsz=1024,
+            augment=True,
+            verbose=False,
+        )
+
+        maior_conf_buraco = 0.0
+        maior_conf_descarte = 0.0
+
+        for resultado in resultados:
+            if resultado.boxes is None:
+                continue
+            for caixa in resultado.boxes:
+                classe_id = int(caixa.cls[0])
+                confianca = float(caixa.conf[0])
+                if classe_id == 0 and confianca > maior_conf_buraco:
+                    maior_conf_buraco = confianca
+                elif classe_id == 1 and confianca > maior_conf_descarte:
+                    maior_conf_descarte = confianca
+
+        return Classificacoes(
+            self._classificar(maior_conf_buraco),
+            self._classificar(maior_conf_descarte),
+            self.versao_modelo,
+        )
+
+    def _classificar(self, confianca: float) -> Classificacao:
+        if confianca >= self.limiar_presente:
+            return "presente"
+        if confianca >= self.limiar_inconclusivo:
+            return "inconclusivo"
+        return "ausente"
