@@ -17,6 +17,7 @@
 
 - O repositório permite Pillow 13 e a venv foi atualizada de 12.3.0 para 13.0.0. Os testes cobrem gravação e leitura de JPEG, PNG e WebP, arquivo inválido, limites de bytes e pixels, reenvio sem duplicação e análise simulada.
 - No Render publicado, os ensaios com PNG e WebP sintéticos retornaram `201` no envio e `200` na leitura privada pelo consultor. O conteúdo retornou byte a byte, com o MIME esperado e resultado de análise simulado. Removi e verifiquei a ausência dos dois objetos no Storage e de seus registros na API. O ensaio confirma os formatos aceitos pelo deploy atual.
+- O Render também rejeitou um arquivo inválido e um PNG sintético de 24.004.000 pixels com `422`. A verificação por identificador confirmou que nenhum deles criou registro no banco ou objeto no Storage.
 - A consulta local ao OSV encontrou avisos para Pillow 12.3.0 e retornou sem avisos para os 41 pacotes instalados após a atualização. Essa evidência se refere à venv local. Ainda falta confirmar a versão instalada no Render após a publicação. [Notas do Pillow 13](https://pillow.readthedocs.io/en/stable/releasenotes/13.0.0.html)
 
 ## Banco, privilégios e piloto
