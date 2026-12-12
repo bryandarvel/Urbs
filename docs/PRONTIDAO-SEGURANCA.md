@@ -18,6 +18,7 @@
 ## Banco, privilégios e piloto
 
 - A conexão do cliente inspecionada usa TLS. O bucket é privado. A raiz da Data API devolveu `401` com a chave publicável durante a auditoria. Uma resposta HTTP isolada não substitui a verificação da configuração e dos grants.
+- No Render, usei duas contas de coleta e uma de consulta já autorizadas. Dois envios do mesmo JPEG sintético retornaram o mesmo ID. A imagem pôde ser lida pelo coletor responsável e pelo consultor (`200`), mas a API negou o acesso ao outro coletor (`404`) e à sessão ausente (`401`). A URL pública do Storage não serviu a imagem e a Data API respondeu `503` com a conta coletora. O detalhe registrou origem simulada. Removi o objeto pela API do Storage, confirmei sua ausência e excluí o registro de teste. O detalhe então respondeu `404`.
 - O consultor enxerga as capturas de toda a base. Para um piloto de uma organização, documente a entidade e as contas que podem consultar. Antes de compartilhar a mesma base entre organizações, implemente e teste o isolamento em capturas, fotos, consultas, fila e processamento.
 - A credencial de migração deve ficar em ambiente administrativo. O roteiro [permissões do runtime](sql/permissoes-runtime.sql) cria o papel de grupo sem login depois das migrações. Crie um login exclusivo para o Render sem atributos administrativos, atribua apenas `urbs_runtime` e defina a senha pelo fluxo seguro do provedor. Teste o login em TLS e os quatro fluxos de escrita e leitura antes de trocar `DATABASE_URL` no Render. Mantenha a conexão administrativa exclusivamente no ambiente de migração. Em caso de falha na troca, restaure a configuração anterior do Render e confira o health e uma consulta autenticada.
 - Em PostgreSQL 18 descartável, reapliquei o roteiro e executei solicitação, coleta, análise simulada e consulta com o papel restrito. O banco bloqueou criação de tabela, exclusão de captura e leituras administrativas. A troca da credencial do Render segue pendente.
@@ -32,6 +33,8 @@
 - Em celular emulado com câmera e GPS sintéticos, três fotos entraram na fila, uma foi removida, o envio sem conexão preservou as duas restantes e o reenvio esvaziou a fila após a confirmação simulada. O ensaio em aparelho físico permanece pendente.
 - O workflow do PR executou testes, build, auditoria de dependências e procura por segredos. As checagens passaram na primeira revisão do PR.
 - [Operação do piloto](OPERACAO-PILOTO.md) registra responsabilidades propostas, procedimentos de revogação, incidentes, exclusão e ensaio com aparelho físico.
+- Em PostgreSQL 18 descartável, validei a ordem de exclusão com dois registros sintéticos. A captura retirada ficou fora do mapa, o detalhe e a foto retornaram `404`, o reprocessamento foi bloqueado e a exclusão preservou o outro registro. A exclusão do objeto foi simulada em memória. Também verifiquei a remoção de uma solicitação sintética pelo e-mail.
+- Comparei o SHA-256 das duas texturas do globo com os arquivos do pacote `three-globe@2.45.2` e confirmei a autoria da imagem de prévia no Unsplash. O inventário registra as fontes e a confirmação de direitos que ainda falta para o relevo.
 - A documentação OpenAPI permanece disponível para desenvolvimento. Use `API_DOCUMENTACAO=false` no Render antes do piloto. As rotas operacionais não dependem de Swagger ou ReDoc.
 
 ## Evidências que faltam
