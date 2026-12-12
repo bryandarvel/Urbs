@@ -29,6 +29,13 @@
 - Para desligar uma conta, remova seu perfil autorizado em `app_metadata.urbs_perfil` e revogue suas sessões no Auth. Confirme com a conta de ensaio que sessões antigas deixam de abrir as rotas protegidas.
 - Em suspeita de exposição, restrinja a fonte do acesso, preserve os registros técnicos necessários e informe o responsável pelo tratamento. Registre o momento da ciência, os possíveis dados afetados e as ações já feitas. O responsável pelo tratamento avalia e coordena eventual comunicação com titulares e ANPD. [Comunicação de incidentes da ANPD](https://www.gov.br/anpd/pt-br/canais_atendimento/agente-de-tratamento/comunicado-de-incidente-de-seguranca-cis)
 
+## Troca da credencial de banco
+
+1. Combine uma janela de manutenção e confira as conexões e serviços que usam a base. Revogar grants e alterar políticas pode bloquear consultas enquanto a transação estiver aberta. Use a credencial administrativa para aplicar o [roteiro de permissões](sql/permissoes-runtime.sql) após as migrações.
+2. Crie o login exclusivo do Render e atribua o grupo `urbs_runtime`. Guarde a senha no serviço de hospedagem. No Supavisor compartilhado, use o formato de usuário `<papel>.<referência-do-projeto>` e os dados do modo de sessão fornecidos em **Connect** no Supabase. Confira a conexão restrita antes de alterar a variável que o Render usa. [Conexão PostgreSQL do Supabase](https://supabase.com/docs/guides/database/connecting-to-postgres)
+3. Valide a conexão do Render com o certificado da CA do Supabase e `sslmode=verify-full`. Confira se o **SSL enforcement** está habilitado no projeto. Essa configuração pode derrubar conexões existentes do pooler, portanto coordene a alteração na janela de manutenção. Depois da mudança, confira se a sessão PostgreSQL do pooler também usa TLS. [Configuração oficial de TLS](https://supabase.com/docs/guides/platform/ssl-enforcement)
+4. Rode a solicitação de acesso, a coleta com foto sintética, a análise simulada e a consulta. Confira o bloqueio de acesso direto pelos papéis públicos. Se o Render falhar na troca da credencial, restaure a configuração anterior e confirme o health e a consulta autenticada.
+
 ## Exclusão de dados mediante autorização
 
 1. Confirme o alcance do pedido, as autorizações e se a guarda ainda é exigida. Identifique os registros pelo ID da captura ou pelo e-mail do pedido. Use o ambiente administrativo com acesso restrito.
