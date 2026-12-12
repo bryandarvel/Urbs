@@ -219,6 +219,7 @@ def test_upload_leitura_interna_e_persistencia(ambiente, jpeg):
     assert cliente.get("/openapi.json").status_code == 200
     resposta = enviar(cliente, jpeg)
     assert resposta.status_code == 201, resposta.text
+    assert resposta.headers["cache-control"] == "private, no-store"
     dados = resposta.json()
     assert dados == {"captura_id": dados["captura_id"], "estado_captura": "salva"}
     captura_id = UUID(dados["captura_id"])
@@ -228,7 +229,10 @@ def test_upload_leitura_interna_e_persistencia(ambiente, jpeg):
         criar_app(settings, transporte=httpx.MockTransport(supabase))
     ) as nova_sessao:
         caminho = f"/capturas/{captura_id}"
-        detalhe = nova_sessao.get(caminho, headers=COLETOR).json()
+        resposta_detalhe = nova_sessao.get(caminho, headers=COLETOR)
+        assert resposta_detalhe.status_code == 200
+        assert resposta_detalhe.headers["cache-control"] == "private, no-store"
+        detalhe = resposta_detalhe.json()
         assert detalhe["capturada_em"] == "2026-12-03T13:00:00Z"
         assert detalhe["recebida_em"].endswith("Z")
         assert detalhe["latitude"] == -23.55 and detalhe["longitude"] == -46.63
@@ -239,6 +243,19 @@ def test_upload_leitura_interna_e_persistencia(ambiente, jpeg):
         assert entregue.content == jpeg
         assert entregue.headers["content-type"] == "image/jpeg"
         assert entregue.headers["cache-control"] == "private, no-store"
+
+
+def test_respostas_privadas_de_sessao_e_consulta_nao_sao_armazenadas_em_cache(ambiente):
+    cliente, _, _, _ = ambiente
+    for rota in (
+        "/sessao",
+        "/dashboard/mapa",
+        "/dashboard/indicadores",
+        "/dashboard/processamento",
+    ):
+        resposta = cliente.get(rota, headers=CONSULTA)
+        assert resposta.status_code == 200
+        assert resposta.headers["cache-control"] == "private, no-store"
 
 
 def test_reenvio_mesma_chave_recupera_confirmacao_sem_duplicar(ambiente, jpeg):

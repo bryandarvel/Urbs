@@ -3,10 +3,11 @@ from typing import Annotated, Literal
 from uuid import UUID
 
 import httpx
-from fastapi import Depends, HTTPException, Request
+from fastapi import Depends, HTTPException, Request, Response
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 Perfil = Literal["coletor", "consulta"]
+CACHE_PRIVADO = "private, no-store"
 bearer = HTTPBearer(auto_error=False)
 
 
@@ -53,12 +54,15 @@ def precisa_login() -> HTTPException:
 
 def usuario_atual(
     request: Request,
+    response: Response,
     credenciais: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)],
 ) -> Usuario:
     if credenciais is None:
         raise precisa_login()
     auth: SupabaseAuth = request.app.state.auth
-    return auth.verificar(credenciais.credentials)
+    usuario = auth.verificar(credenciais.credentials)
+    response.headers["Cache-Control"] = CACHE_PRIVADO
+    return usuario
 
 
 UsuarioAtual = Annotated[Usuario, Depends(usuario_atual)]
