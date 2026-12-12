@@ -10,6 +10,8 @@
 
 ## Processamento de imagens
 
+- O commit `877077e` da `main` introduziu o modo opcional `yolo` e o peso `orbis.pt`. A branch de prontidão carrega Ultralytics apenas ao ativar esse modo. Na demonstração desta etapa, use `ANALISE_MODO=simulada`. A avaliação e o deploy do YOLO ficam para a etapa de visão computacional.
+
 - O repositório permite Pillow 13 e a venv foi atualizada de 12.3.0 para 13.0.0. Os testes cobrem gravação e leitura de JPEG, PNG e WebP, arquivo inválido, limites de bytes e pixels, reenvio sem duplicação e análise simulada.
 - A consulta local ao OSV encontrou avisos para Pillow 12.3.0 e retornou sem avisos para os 41 pacotes instalados após a atualização. Essa evidência se refere à venv local. Ainda falta confirmar a versão instalada no Render após a publicação. [Notas do Pillow 13](https://pillow.readthedocs.io/en/stable/releasenotes/13.0.0.html)
 
