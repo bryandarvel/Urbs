@@ -40,6 +40,21 @@ METADADOS = {
 }
 
 
+def test_onnx_processa_foto_sem_achados(ambiente, jpeg):
+    _, _, supabase, settings = ambiente
+    app = criar_app(
+        settings.model_copy(update={"analise_modo": "onnx"}),
+        transporte=httpx.MockTransport(supabase),
+    )
+    with TestClient(app) as cliente:
+        resposta = enviar(cliente, jpeg)
+        assert resposta.status_code == 201
+        captura_id = resposta.json()["captura_id"]
+        detalhe = aguardar_situacao(cliente, captura_id, "sem_achados")
+        assert detalhe["origem"] == "modelo"
+        assert cliente.get("/dashboard/mapa", headers=CONSULTA).json() == []
+
+
 def test_solicitacao_nao_provisiona_perfil_e_deduplica_email(ambiente):
     cliente, engine, _, _ = ambiente
     dados = {"email": " PESSOA@example.com ", "nome": " Pessoa de Teste "}
