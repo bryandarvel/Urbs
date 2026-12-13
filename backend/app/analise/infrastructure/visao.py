@@ -6,7 +6,6 @@ from typing import Annotated, Literal
 import httpx
 from PIL import Image, UnidentifiedImageError
 from pydantic import BaseModel, ConfigDict, StringConstraints
-from ultralytics import YOLO
 
 from backend.app.analise.domain.resultado import (
     Classificacao,
@@ -118,6 +117,13 @@ class VisaoYOLO:
         limiar_presente: float = 0.50,
         limiar_inconclusivo: float = 0.20,
     ) -> None:
+        try:
+            from ultralytics import YOLO  # pyright: ignore[reportMissingImports]
+        except ModuleNotFoundError as erro:
+            if erro.name != "ultralytics":
+                raise
+            raise RuntimeError("ANALISE_MODO=yolo exige Ultralytics.") from erro
+
         caminho = Path(caminho_modelo)
         if not caminho.is_absolute() and not caminho.exists():
             caminho_backend = Path(__file__).resolve().parents[3] / "modelos" / caminho.name
