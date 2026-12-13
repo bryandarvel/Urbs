@@ -14,7 +14,8 @@ import "./coleta.css";
 
 const MAX_FOTO_BYTES = 8 * 1024 * 1024;
 const MAX_PIXELS = 24_000_000;
-const PRAZO_LOCALIZACAO_MS = 10_000;
+const PRAZO_LOCALIZACAO_MS = 15_000;
+const IDADE_MAXIMA_LOCALIZACAO_MS = 5_000;
 
 type Foto = { url: string; capturadoEm: string };
 type Operacao = "camera" | "foto" | "gps" | "salvar" | "remover" | "envio";
@@ -31,7 +32,7 @@ async function localizarNoDisparo(disparo: Date) {
 
   const posicao = await new Promise<GeolocationPosition>((resolver, rejeitar) => {
     navigator.geolocation.getCurrentPosition(resolver, rejeitar, {
-      enableHighAccuracy: true, timeout: PRAZO_LOCALIZACAO_MS, maximumAge: 0,
+      enableHighAccuracy: true, timeout: PRAZO_LOCALIZACAO_MS, maximumAge: IDADE_MAXIMA_LOCALIZACAO_MS,
     });
   }).catch((falha: GeolocationPositionError) => {
     throw new Error(falha.code === 1
@@ -42,7 +43,11 @@ async function localizarNoDisparo(disparo: Date) {
   });
 
   const intervalo = posicao.timestamp - disparo.getTime();
-  if (!Number.isFinite(intervalo) || intervalo < 0 || intervalo > PRAZO_LOCALIZACAO_MS) {
+  if (
+    !Number.isFinite(intervalo)
+    || intervalo < -IDADE_MAXIMA_LOCALIZACAO_MS
+    || intervalo > PRAZO_LOCALIZACAO_MS
+  ) {
     throw new Error("A localização ficou fora do horário da foto. Refaça a captura no local.");
   }
   return posicao.coords;
