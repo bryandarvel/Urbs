@@ -122,7 +122,9 @@ class VisaoYOLO:
         except ModuleNotFoundError as erro:
             if erro.name != "ultralytics":
                 raise
-            raise RuntimeError("ANALISE_MODO=yolo exige Ultralytics.") from erro
+            raise RuntimeError(
+                "ANALISE_MODO=yolo exige Ultralytics no ambiente de execução."
+            ) from erro
 
         caminho = Path(caminho_modelo)
         if not caminho.is_absolute() and not caminho.exists():

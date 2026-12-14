@@ -108,7 +108,7 @@ function LinhaPendente({ captura, bloquear, remover }: {
       });
     }}>Remover</button>
     {ampliada && url && <Dialogo titulo="Prévia da captura" fechar={() => setAmpliada(false)}>
-      <img className="dialogo-foto" src={url} alt="Foto da captura ampliada" />
+      <img className="dialogo-foto" src={url} alt={`Foto de campo de ${horario}`} />
     </Dialogo>}
   </li>;
 }

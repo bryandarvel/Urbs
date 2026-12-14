@@ -1,11 +1,11 @@
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import type { CapturaDetalhe } from "../../shared/contracts/urbs";
 import { ehErroApi } from "../../shared/contracts/urbs";
 import { api, dadosSimulados } from "../../shared/api/client";
 import { useSessao } from "../../shared/auth/sessao";
 import { formatarHorario } from "../../shared/horario";
-import { rotuloCategoria, rotuloClassificacao, rotuloSituacao } from "../../shared/rotulos";
+import { rotuloCaptura, rotuloCategoria, rotuloClassificacao, rotuloSituacao } from "../../shared/rotulos";
 import { AvisoSimulado, Estado } from "../../shared/ui/Estado";
 
 export function CapturaPage() {
@@ -20,6 +20,7 @@ export function CapturaRegistro({ capturaId, compacto = false }: { capturaId: st
   const [imagemFalhou, setImagemFalhou] = useState(false);
   const [erroImagem, setErroImagem] = useState<string | null>(null);
   const [erro, setErro] = useState<string | null>(null);
+  const resultadoId = useId();
 
   useEffect(() => {
     let ativo = true;
@@ -102,7 +103,13 @@ export function CapturaRegistro({ capturaId, compacto = false }: { capturaId: st
   const foto = <>
     {erroImagem ? <Estado tipo="erro" titulo={erroImagem} /> : null}
     {imagemUrl && !imagemFalhou ? (
-      <img className="foto-revisao" src={imagemUrl} alt={`Foto da captura ${capturaId}`} onError={() => setImagemFalhou(true)} />
+      <img
+        className="foto-revisao"
+        src={imagemUrl}
+        alt={`Foto de campo · ${rotuloCaptura(capturaId)}`}
+        aria-describedby={resultadoId}
+        onError={() => setImagemFalhou(true)}
+      />
     ) : null}
     {imagemFalhou ? <Estado tipo="erro" titulo="O navegador não conseguiu exibir a foto." /> : null}
     {!imagemUrl && !erroImagem && !imagemFalhou ? <Estado tipo="carregando" titulo="Carregando a foto autorizada." /> : null}
@@ -123,7 +130,7 @@ export function CapturaRegistro({ capturaId, compacto = false }: { capturaId: st
             <div><dt>Localização</dt><dd>{captura.latitude.toFixed(5)}, {captura.longitude.toFixed(5)}</dd></div>
             <div><dt>Precisão estimada</dt><dd>{Math.round(captura.precisaoMetros)} m</dd></div>
           </dl>
-          <div className="levantamento-resultado">
+          <div className="levantamento-resultado" id={resultadoId}>
             <h3>Resultado automático</h3>
             {captura.origem === "simulada" && <span>Análise simulada</span>}
             <p>{ambos ? "A mesma captura apresenta indícios de buraco e de descarte irregular." : rotuloSituacao[captura.situacaoAnalise]}</p>
@@ -161,7 +168,7 @@ export function CapturaRegistro({ capturaId, compacto = false }: { capturaId: st
             </dl>
           </div>
 
-          <div className="painel">
+          <div className="painel" id={resultadoId}>
             <Estado
               tipo={tipoEstado}
               titulo={rotuloSituacao[captura.situacaoAnalise]}

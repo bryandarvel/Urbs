@@ -436,7 +436,7 @@ function ColetaConta({ conta, token, expirar }: { conta: string; token: string |
             <>
               <h2 className="campo-conferencia" id="conferir-captura" tabIndex={-1}>Conferir captura</h2>
               <button className="campo-foto" type="button" onClick={() => setModal("foto")} aria-label="Ampliar foto">
-                <img src={foto.url} alt="Foto a enviar" />
+                <img src={foto.url} alt="" />
                 <span>Ampliar foto</span>
               </button>
               <div className="campo-local">
@@ -489,7 +489,7 @@ function ColetaConta({ conta, token, expirar }: { conta: string; token: string |
       </div>
 
       {modal === "foto" && foto && <Dialogo titulo="Prévia da captura" fechar={() => setModal(null)}>
-        <img className="dialogo-foto" src={foto.url} alt="Foto da captura ampliada" />
+        <img className="dialogo-foto" src={foto.url} alt={`Foto de campo de ${formatarHorario(foto.capturadoEm)}`} />
       </Dialogo>}
       {modal === "refazer" && <Dialogo titulo="Refazer foto?" fechar={() => setModal(null)} folha>
         <p>A foto atual será descartada.</p>

@@ -3,10 +3,12 @@ import { Link } from "react-router-dom";
 import { GloboUrbs } from "../../components/GloboUrbs";
 import { SignInPage } from "../../components/ui/sign-in-page";
 import { api, dadosSimulados } from "../../shared/api/client";
+import { ehErroApi } from "../../shared/contracts/urbs";
 import { UrbsLogo } from "../../shared/ui/UrbsLogo";
 
 export function CadastroPage() {
   const [estado, setEstado] = useState<"inicial" | "enviando" | "sucesso" | "erro">("inicial");
+  const [mensagemErro, setMensagemErro] = useState("");
 
   async function aoEnviar(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();
@@ -18,7 +20,10 @@ export function CadastroPage() {
     try {
       await api.solicitarAcesso(nome, email);
       setEstado("sucesso");
-    } catch {
+    } catch (falha) {
+      setMensagemErro(ehErroApi(falha) && "mensagem" in falha
+        ? falha.mensagem
+        : "Não foi possível enviar a solicitação. Tente novamente.");
       setEstado("erro");
     }
   }
@@ -43,7 +48,7 @@ export function CadastroPage() {
         footer={
           <>
             {estado === "erro" && (
-              <p className="sip-feedback" role="alert">Não foi possível enviar. Confira seu nome e e-mail e tente novamente.</p>
+              <p className="sip-feedback" role="alert">{mensagemErro}</p>
             )}
             {estado === "sucesso" && (
               <p className="sip-feedback" role="status">
@@ -51,6 +56,9 @@ export function CadastroPage() {
                   ? "Solicitação simulada. A demonstração não envia convites."
                   : "Solicitação recebida. A equipe vai revisar seu acesso e enviar o convite se ele for aprovado."}
               </p>
+            )}
+            {estado !== "sucesso" && (
+              <p className="sip-signup">Usamos seu nome e e-mail para avaliar o pedido e enviar o convite se ele for aprovado.</p>
             )}
             <p className="sip-signup"><Link className="sip-link" to="/login">Voltar ao login</Link></p>
           </>

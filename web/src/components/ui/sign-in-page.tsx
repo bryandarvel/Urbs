@@ -400,16 +400,18 @@ const SIP_CSS = `
   caret-color: var(--sip-fg);
   transition: background-color 600000s 0s, color 600000s 0s;
 }
-.sip-field--password .sip-input { padding-right: 48px; }
+.sip-field--password .sip-input { padding-right: 50px; }
 .sip-input::-ms-reveal { display: none; }
 
 .sip-eye {
   position: absolute;
   top: 0;
-  right: 12px;
+  right: 2px;
   bottom: 0;
   display: flex;
   align-items: center;
+  justify-content: center;
+  width: 44px;
   margin: 0;
   padding: 0;
   border: 0;
