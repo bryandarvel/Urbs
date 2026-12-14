@@ -57,7 +57,7 @@ Remove-Item Env:DATABASE_URL
 
 `ANALISE_MODO=modelo` ativa a inferência real via `VISAO_URL` e `VISAO_TOKEN` quando necessário. O [contrato da visão](docs/CONTRATO-VISAO.md) descreve a entrada e a saída esperadas. O aceite via navegador depende do frontend da Pessoa D, do ambiente Supabase e do endpoint ou adaptador da Pessoa C. Nesse ensaio, repita a coleta e confirme no dashboard o retorno identificado como `origem=modelo`.
 
-Para usar o Orbis no mesmo processo da API, configure `ANALISE_MODO=onnx`. O arquivo `backend/modelos/orbis.onnx` é uma exportação CPU do checkpoint `orbis.pt` com entrada RGB de 640 × 640 e opset 17. O build padrão instala o ONNX Runtime para CPU. Confira `origem=modelo` nos pontos do mapa. A versão `orbis-yolo-v1-onnx` fica registrada no histórico de análise.
+Para usar o Orbis no mesmo processo da API, configure `ANALISE_MODO=onnx`. O arquivo `backend/modelos/orbis.onnx` é uma exportação CPU do checkpoint `orbis.pt` com entrada RGB com lado maior de 640 px e preenchimento até múltiplos de 32 e opset 17. O build padrão instala o ONNX Runtime para CPU. Confira `origem=modelo` nos pontos do mapa. A versão `orbis-yolo-v1-onnx-retangular` fica registrada no histórico de análise.
 
 ## Preparar a API no Render
 
