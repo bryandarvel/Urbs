@@ -66,6 +66,16 @@ def criar_app(
                     modelo: ModeloVisao
                     if settings.analise_modo == "simulada":
                         modelo = VisaoSimulada(settings.analise_cenario_simulado)
+                    elif settings.analise_modo == "onnx":
+                        from backend.app.analise.infrastructure.visao_onnx import (
+                            VisaoONNX,
+                        )
+
+                        modelo = (
+                            VisaoONNX(settings.visao_modelo_caminho)
+                            if settings.visao_modelo_caminho
+                            else VisaoONNX()
+                        )
                     elif settings.analise_modo == "yolo":
                         modelo = (
                             VisaoYOLO(settings.visao_modelo_caminho)

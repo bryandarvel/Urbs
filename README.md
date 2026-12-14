@@ -57,6 +57,8 @@ Remove-Item Env:DATABASE_URL
 
 `ANALISE_MODO=modelo` ativa a inferência real via `VISAO_URL` e `VISAO_TOKEN` quando necessário. O [contrato da visão](docs/CONTRATO-VISAO.md) descreve a entrada e a saída esperadas. O aceite via navegador depende do frontend da Pessoa D, do ambiente Supabase e do endpoint ou adaptador da Pessoa C. Nesse ensaio, repita a coleta e confirme no dashboard o retorno identificado como `origem=modelo`.
 
+Para usar o Orbis no mesmo processo da API, configure `ANALISE_MODO=onnx`. O arquivo `backend/modelos/orbis.onnx` é uma exportação CPU do checkpoint `orbis.pt` com entrada RGB com lado maior de 640 px e preenchimento até múltiplos de 32 e opset 17. O build padrão instala o ONNX Runtime para CPU. Confira `origem=modelo` nos pontos do mapa. A versão `orbis-yolo-v1-onnx-retangular` fica registrada no histórico de análise.
+
 ## Preparar a API no Render
 
 Crie um Web Service Python com a raiz do repositório e use `pip install -r requirements.txt` como Build Command. Use `uvicorn backend.app.main:criar_app --factory --host 0.0.0.0 --port $PORT` como Start Command e `/health` como Health Check Path. Defina as variáveis no painel do serviço e aplique `alembic upgrade head` ao banco de desenvolvimento antes de iniciar a API. Configure a origem HTTPS entregue pelo frontend e faça o ensaio com as duas contas e uma foto de teste. [Guia oficial de deploy FastAPI no Render](https://render.com/docs/deploy-fastapi)

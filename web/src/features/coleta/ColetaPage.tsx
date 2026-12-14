@@ -14,7 +14,8 @@ import "./coleta.css";
 
 const MAX_FOTO_BYTES = 8 * 1024 * 1024;
 const MAX_PIXELS = 24_000_000;
-const PRAZO_LOCALIZACAO_MS = 10_000;
+const PRAZO_LOCALIZACAO_MS = 15_000;
+const IDADE_MAXIMA_LOCALIZACAO_MS = 5_000;
 
 type Foto = { url: string; capturadoEm: string };
 type Operacao = "camera" | "foto" | "gps" | "salvar" | "remover" | "envio";
@@ -24,14 +25,24 @@ function focar(id: string) {
   requestAnimationFrame(() => document.getElementById(id)?.focus());
 }
 
-async function localizarNoDisparo(disparo: Date) {
+function leituraRecente(posicao: GeolocationPosition | null, agora: number) {
+  if (!posicao) return false;
+  const idade = agora - posicao.timestamp;
+  return idade >= 0 && idade <= IDADE_MAXIMA_LOCALIZACAO_MS;
+}
+
+async function localizarNoDisparo(disparo: Date, posicaoCamera: GeolocationPosition | null) {
+  if (posicaoCamera && leituraRecente(posicaoCamera, disparo.getTime())) {
+    return posicaoCamera.coords;
+  }
+
   if (!navigator.geolocation) {
     throw new Error("O navegador não oferece localização. Abra o Urbs em um celular com GPS.");
   }
 
   const posicao = await new Promise<GeolocationPosition>((resolver, rejeitar) => {
     navigator.geolocation.getCurrentPosition(resolver, rejeitar, {
-      enableHighAccuracy: true, timeout: PRAZO_LOCALIZACAO_MS, maximumAge: 0,
+      enableHighAccuracy: true, timeout: PRAZO_LOCALIZACAO_MS, maximumAge: IDADE_MAXIMA_LOCALIZACAO_MS,
     });
   }).catch((falha: GeolocationPositionError) => {
     throw new Error(falha.code === 1
@@ -42,8 +53,15 @@ async function localizarNoDisparo(disparo: Date) {
   });
 
   const intervalo = posicao.timestamp - disparo.getTime();
-  if (!Number.isFinite(intervalo) || intervalo < 0 || intervalo > PRAZO_LOCALIZACAO_MS) {
-    throw new Error("A localização ficou fora do horário da foto. Refaça a captura no local.");
+  if (
+    !Number.isFinite(intervalo)
+    || intervalo < -IDADE_MAXIMA_LOCALIZACAO_MS
+    || intervalo > PRAZO_LOCALIZACAO_MS
+  ) {
+    const diferenca = Number.isFinite(intervalo)
+      ? ` O GPS registrou a posição ${(Math.abs(intervalo) / 1000).toFixed(1).replace(".", ",")} s ${intervalo < 0 ? "antes" : "depois"} do disparo.`
+      : " O GPS enviou um horário inválido.";
+    throw new Error(`A localização ficou fora do horário da foto.${diferenca} Refaça a captura no local.`);
   }
   return posicao.coords;
 }
@@ -62,6 +80,8 @@ function ColetaConta({ conta, token, expirar }: { conta: string; token: string |
   const ocupada = useRef(false);
   const ativa = useRef(false);
   const [cameraLigada, setCameraLigada] = useState(false);
+  const posicaoCamera = useRef<GeolocationPosition | null>(null);
+  const [gpsPronto, setGpsPronto] = useState(false);
   const [foto, setFoto] = useState<Foto | null>(null);
   const [coords, setCoords] = useState<GeolocationCoordinates | null>(null);
   const [erro, setErro] = useState<string | null>(null);
@@ -101,6 +121,35 @@ function ColetaConta({ conta, token, expirar }: { conta: string; token: string |
     return () => { vigente = false; };
   }, [conta, recarregar]);
 
+  useEffect(() => {
+    const gps = navigator.geolocation;
+    if (!cameraLigada || !gps) return;
+    let vigente = true;
+    const id = gps.watchPosition((posicao) => {
+      if (vigente && leituraRecente(posicao, Date.now())) {
+        posicaoCamera.current = posicao;
+        setGpsPronto(true);
+      }
+    }, () => {
+      if (vigente) {
+        posicaoCamera.current = null;
+        setGpsPronto(false);
+      }
+    }, {
+      enableHighAccuracy: true,
+      maximumAge: IDADE_MAXIMA_LOCALIZACAO_MS,
+    });
+    const relogio = window.setInterval(() => {
+      setGpsPronto(leituraRecente(posicaoCamera.current, Date.now()));
+    }, 1000);
+    return () => {
+      vigente = false;
+      gps.clearWatch(id);
+      window.clearInterval(relogio);
+      posicaoCamera.current = null;
+    };
+  }, [cameraLigada]);
+
   function iniciar(proxima: Operacao) {
     if (ocupada.current) return false;
     ocupada.current = true;
@@ -120,6 +169,7 @@ function ColetaConta({ conta, token, expirar }: { conta: string; token: string |
     streamRef.current = null;
     if (videoRef.current) videoRef.current.srcObject = null;
     setCameraLigada(false);
+    setGpsPronto(false);
   }
 
   async function abrirCamera() {
@@ -166,7 +216,7 @@ function ColetaConta({ conta, token, expirar }: { conta: string; token: string |
     }
     if (!iniciar("foto")) return;
     const disparo = new Date();
-    const localizacao = localizarNoDisparo(disparo).then(
+    const localizacao = localizarNoDisparo(disparo, posicaoCamera.current).then(
       (coordenadas) => ({ coordenadas }),
       (falha: Error) => ({ mensagem: falha.message }),
     );
@@ -353,7 +403,15 @@ function ColetaConta({ conta, token, expirar }: { conta: string; token: string |
               {!cameraLigada && (
                 <div className="campo-local">
                   <IconeColeta nome="local" />
-                  <div><strong>Localização ainda não registrada</strong><span>O GPS será consultado ao tirar a foto.</span></div>
+                  <div><strong>Localização ainda não registrada</strong><span>O GPS será consultado ao abrir a câmera.</span></div>
+                </div>
+              )}
+              {cameraLigada && (
+                <div className="campo-local" role="status">
+                  <IconeColeta nome="local" />
+                  <div><strong>{gpsPronto ? "Localização pronta" : "Buscando localização…"}</strong>
+                    <span>Fique no mesmo ponto até registrar a foto.</span>
+                  </div>
                 </div>
               )}
               {erro && <Estado tipo="erro" titulo={erro} />}
