@@ -14,7 +14,11 @@ from backend.app.acesso.api.rotas import router as acesso_router
 from backend.app.acesso.infrastructure.postgres import SolicitacoesAcessoSQL
 from backend.app.analise.application.executor import ExecutorAnalise, ModeloVisao
 from backend.app.analise.infrastructure.postgres import AnalisesSQL
-from backend.app.analise.infrastructure.visao import VisaoHTTP, VisaoSimulada
+from backend.app.analise.infrastructure.visao import (
+    VisaoHTTP,
+    VisaoSimulada,
+    VisaoYOLO,
+)
 from backend.app.auth import SupabaseAuth, Usuario, UsuarioAtual
 from backend.app.coleta.api.rotas import router as capturas_router
 from backend.app.coleta.application.capturas import (
@@ -62,6 +66,22 @@ def criar_app(
                     modelo: ModeloVisao
                     if settings.analise_modo == "simulada":
                         modelo = VisaoSimulada(settings.analise_cenario_simulado)
+                    elif settings.analise_modo == "onnx":
+                        from backend.app.analise.infrastructure.visao_onnx import (
+                            VisaoONNX,
+                        )
+
+                        modelo = (
+                            VisaoONNX(settings.visao_modelo_caminho)
+                            if settings.visao_modelo_caminho
+                            else VisaoONNX()
+                        )
+                    elif settings.analise_modo == "yolo":
+                        modelo = (
+                            VisaoYOLO(settings.visao_modelo_caminho)
+                            if settings.visao_modelo_caminho
+                            else VisaoYOLO()
+                        )
                     else:
                         modelo = VisaoHTTP(
                             str(settings.visao_url),

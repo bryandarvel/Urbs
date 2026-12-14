@@ -14,6 +14,25 @@ GRANT SELECT, INSERT, UPDATE (disponivel_em) ON public.capturas TO urbs_runtime;
 GRANT SELECT, INSERT, UPDATE ON public.analise_tentativas, public.resultados_atuais TO urbs_runtime;
 GRANT SELECT (email), INSERT ON public.solicitacoes_acesso TO urbs_runtime;
 
+REVOKE ALL PRIVILEGES ON TABLE
+    public.capturas, public.analise_tentativas, public.resultados_atuais, public.solicitacoes_acesso
+    FROM PUBLIC;
+
+DO $$
+DECLARE
+    papel name;
+BEGIN
+    FOR papel IN SELECT rolname FROM pg_roles WHERE rolname IN ('anon', 'authenticated') LOOP
+        EXECUTE format(
+            'REVOKE ALL PRIVILEGES ON TABLE
+             public.capturas, public.analise_tentativas, public.resultados_atuais,
+             public.solicitacoes_acesso FROM %I',
+            papel
+        );
+    END LOOP;
+END
+$$;
+
 DROP POLICY IF EXISTS urbs_runtime_capturas ON public.capturas;
 CREATE POLICY urbs_runtime_capturas ON public.capturas TO urbs_runtime
     USING (true) WITH CHECK (true);

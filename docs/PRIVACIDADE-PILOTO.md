@@ -8,7 +8,7 @@ O Urbs ajuda equipes autorizadas a registrar e consultar ocorrências urbanas. A
 
 Fotos pendentes ficam guardadas no navegador do aparelho até a confirmação do envio, a remoção pela pessoa coletora ou a limpeza dos dados do site. O navegador armazena a sessão para manter o acesso entre visitas. Em um aparelho compartilhado, encerre a sessão e confira se há fotos pendentes antes de repassar o dispositivo.
 
-O Supabase autentica as contas e guarda o banco e as fotos. O Render executa a API e a Vercel serve a interface. O OpenStreetMap fornece a camada base do mapa. Antes de incluir um fornecedor de visão computacional, o Urbs deve informar seu papel e validar as condições de tratamento das imagens.
+O Supabase autentica as contas e guarda o banco e as fotos. O Render executa a API e a Vercel serve a interface. O OpenStreetMap fornece a camada base do mapa. Identifique o serviço de e-mail usado para enviar os convites quando a configuração estiver concluída. Antes de incluir um fornecedor de visão computacional, o Urbs deve informar seu papel e validar as condições de tratamento das imagens.
 
 Para solicitar informação, correção ou exclusão, escreva para **[canal aprovado]**. A solicitação será analisada pelo **[responsável pelo tratamento]** conforme a finalidade do registro e as obrigações aplicáveis.
 
@@ -26,6 +26,13 @@ Usamos seu nome e e-mail para avaliar a solicitação e enviar o convite se o ac
 | Fotos e metadados pendentes | Permitir envio posterior, a partir do aparelho da pessoa coletora. | Orientar sobre aparelho compartilhado e excluir o que deixar de ser necessário antes do envio. |
 | Logs técnicos de hospedagem e aplicação | Diagnosticar falhas e investigar incidentes. Acesso da operação. | Definir acesso, retenção e descarte por fornecedor. Evitar registrar tokens, imagens e endereços completos. |
 
+### Armazenamento no navegador e serviços externos
+
+- O login real persiste a sessão em `localStorage` quando disponível. O cliente temporário do convite usa memória, e a demonstração guarda apenas o perfil simulado em `sessionStorage`.
+- A fila usa IndexedDB e vincula cada foto e seus metadados ao identificador da conta e à chave de envio. As pendências continuam no aparelho após sair, para permitir reenvio. Em um aparelho compartilhado, revise as pendências antes de encerrar a sessão e limpe os dados do site quando terminar a atividade.
+- A produção na Vercel respondeu sem `Set-Cookie` nas rotas `/`, `/login`, `/cadastro` e `/ativar-conta`. O HTML e os três bundles JavaScript inspecionados nessas rotas não apresentaram os marcadores de analytics, publicidade ou gravação de sessão verificados. A checagem cobriu respostas HTTP públicas e o código entregue naquelas rotas.
+- Os tiles do OpenStreetMap são carregados na consulta, e a prévia separada de login solicita uma imagem do Unsplash. Essas requisições seguem o funcionamento de cada recurso e precisam constar do inventário mesmo sem rastreamento opcional. Reavalie o aviso e os controles de cookies antes de introduzir analytics, publicidade ou embeds que registrem visitas. [Guia da ANPD](https://www.gov.br/anpd/pt-br/centrais-de-conteudo/materiais-educativos-e-publicacoes/guia_orientativo_cookies_e_protecao_de_dados_pessoais)
+
 ## Procedimento de guarda e compartilhamento
 
 1. Fotografe o ponto da rua e evite enquadrar pessoas, placas e detalhes de imóveis. Se algum elemento identificável entrar na imagem, restrinja a consulta e revise esse elemento antes de compartilhar. Registre apenas a ocorrência necessária ao levantamento.
@@ -38,9 +45,9 @@ Usamos seu nome e e-mail para avaliar a solicitação e enviar o convite se o ac
 | Material | Fonte e situação |
 | --- | --- |
 | Mapa de fundo do dashboard | Tiles do OpenStreetMap, com crédito e link no mapa. A aplicação solicita os tiles do recorte exibido. O serviço tem disponibilidade por melhor esforço e não permite pré-carregamento em massa nem uso offline. |
-| Foto de fundo da prévia de login | Arquivo hospedado em `images.unsplash.com`, usado só na rota de demonstração do login. Confirmar a página e a autoria da foto antes de reutilizar fora dessa prévia. [Licença do Unsplash](https://unsplash.com/license) |
+| Foto de fundo da prévia de login | Foto de Benjamin Voros, servida por `images.unsplash.com` e usada só na rota de demonstração do login. O identificador da imagem no código coincide com o publicado na página da foto. [Foto original](https://unsplash.com/photos/snow-mountain-under-stars-phIFdC6lA4E) · [Licença do Unsplash](https://unsplash.com/license) |
 | Marca Urbs e pictogramas do dashboard | Marca fornecida ao projeto e pictogramas desenhados para o Urbs. Registrar a autorização da marca junto dos materiais de identidade. |
-| Texturas `terra.jpg` e `terra-relevo.png` | Arquivos locais utilizados na landing e no globo do login. A origem e a licença não estão documentadas no repositório. Confirmar a procedência com quem forneceu os assets ou substituí-los por materiais de licença verificada antes do piloto. |
+| Texturas `terra.jpg` e `terra-relevo.png` | Arquivos utilizados na landing e no globo do login. A comparação SHA-256 confirmou que são cópias idênticas de `earth-blue-marble.jpg` e `earth-topology.png` distribuídas no pacote `three-globe@2.45.2`. O projeto distribuidor publica licença MIT. O briefing atribui os arquivos à NASA Blue Marble, mas a fonte original do relevo e as condições de redistribuição da imagem precisam de confirmação antes do piloto. [Arquivos distribuídos](https://cdn.jsdelivr.net/npm/three-globe@2.45.2/example/img/) · [Licença do projeto distribuidor](https://github.com/vasturiano/three-globe/blob/master/LICENSE) · [Regras de uso de imagens da NASA](https://www.nasa.gov/nasa-brand-center/images-and-media/) |
 | Fotos de rua | Conteúdo enviado pela equipe de campo. Aplicam-se as regras de captura, guarda, acesso e revisão acima. |
 
 ## Termos de uso propostos para o piloto

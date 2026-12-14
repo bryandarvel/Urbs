@@ -14,7 +14,7 @@ from fastapi import (
 )
 from pydantic import BaseModel
 
-from backend.app.auth import Usuario, UsuarioAtual, coletor
+from backend.app.auth import CACHE_PRIVADO, Usuario, UsuarioAtual, coletor
 from backend.app.coleta.application.capturas import ConflitoDeCaptura, ServicoCapturas
 from backend.app.coleta.domain.captura import Captura, Localizacao, horario_utc
 from backend.app.coleta.infrastructure.imagens import MAX_FOTO_BYTES, validar_foto
@@ -122,7 +122,7 @@ def ler_imagem(captura_id: UUID, request: Request, usuario: UsuarioAtual) -> Res
         content=servico.armazenamento.ler(captura.chave_imagem),
         media_type=captura.tipo_imagem,
         headers={
-            "Cache-Control": "private, no-store",
+            "Cache-Control": CACHE_PRIVADO,
             "X-Content-Type-Options": "nosniff",
         },
     )

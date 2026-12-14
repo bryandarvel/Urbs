@@ -21,8 +21,9 @@ class Settings(BaseSettings):
     )
     frontend_origin: str | None = None
     api_documentacao: bool = True
-    analise_modo: Literal["desativada", "simulada", "modelo"] = "desativada"
+    analise_modo: Literal["desativada", "simulada", "modelo", "yolo", "onnx"] = "desativada"
     analise_cenario_simulado: Cenario = "ambas"
+    visao_modelo_caminho: str | None = None
     visao_url: HttpUrl | None = None
     visao_token: SecretStr | None = None
     visao_timeout_segundos: int = Field(default=30, ge=1, le=60)
